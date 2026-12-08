@@ -1,12 +1,24 @@
 import 'package:alcohol_health_app/app.dart';
+import 'package:alcohol_health_app/core/storage/secure_token_storage.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-void main() {
-  testWidgets('renders AlcoholHealthApp foundation shell', (tester) async {
-    await tester.pumpWidget(const ProviderScope(child: AlcoholHealthApp()));
+import 'helpers/auth_test_fakes.dart';
 
-    expect(find.text('Alcohol & Health Tracker'), findsOneWidget);
-    expect(find.text('Phase 01 Foundation Ready'), findsOneWidget);
+void main() {
+  testWidgets('boots AlcoholHealthApp and redirects unauthenticated user to Sign In',
+      (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          tokenStorageProvider.overrideWithValue(InMemoryTokenStorage()),
+        ],
+        child: const AlcoholHealthApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Welcome back'), findsOneWidget);
+    expect(find.text('Sign In'), findsOneWidget);
   });
 }

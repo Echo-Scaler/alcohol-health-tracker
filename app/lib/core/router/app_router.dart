@@ -1,0 +1,93 @@
+import 'package:alcohol_health_app/features/auth/domain/auth_state.dart';
+import 'package:alcohol_health_app/features/auth/presentation/auth_controller.dart';
+import 'package:alcohol_health_app/features/auth/presentation/auth_home_placeholder_screen.dart';
+import 'package:alcohol_health_app/features/auth/presentation/login_screen.dart';
+import 'package:alcohol_health_app/features/auth/presentation/register_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+abstract final class AppRoutes {
+  static const String splash = '/splash';
+  static const String login = '/login';
+  static const String register = '/register';
+  static const String home = '/home';
+}
+
+class _RouterRefreshNotifier extends ChangeNotifier {
+  void refresh() => notifyListeners();
+}
+
+final appRouterProvider = Provider<GoRouter>((ref) {
+  final refreshNotifier = _RouterRefreshNotifier();
+
+  ref.listen<AuthStatus>(
+    authControllerProvider.select((state) => state.status),
+    (previous, next) {
+      if (previous != next) {
+        refreshNotifier.refresh();
+      }
+    },
+  );
+
+  final router = GoRouter(
+    initialLocation: AppRoutes.splash,
+    refreshListenable: refreshNotifier,
+    redirect: (context, state) {
+      final status = ref.read(authControllerProvider).status;
+      final location = state.matchedLocation;
+      final isAuthRoute =
+          location == AppRoutes.login || location == AppRoutes.register;
+
+      switch (status) {
+        case AuthStatus.checking:
+          return location == AppRoutes.splash ? null : AppRoutes.splash;
+        case AuthStatus.unauthenticated:
+          return isAuthRoute ? null : AppRoutes.login;
+        case AuthStatus.authenticated:
+          if (location == AppRoutes.splash || isAuthRoute) {
+            return AppRoutes.home;
+          }
+          return null;
+      }
+    },
+    routes: [
+      GoRoute(
+        path: AppRoutes.splash,
+        builder: (context, state) => const _SessionCheckingScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.login,
+        builder: (context, state) => const LoginScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.register,
+        builder: (context, state) => const RegisterScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.home,
+        builder: (context, state) => const AuthHomePlaceholderScreen(),
+      ),
+    ],
+  );
+
+  ref.onDispose(() {
+    router.dispose();
+    refreshNotifier.dispose();
+  });
+
+  return router;
+});
+
+class _SessionCheckingScreen extends StatelessWidget {
+  const _SessionCheckingScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Scaffold(
+      body: Center(
+        child: CircularProgressIndicator(),
+      ),
+    );
+  }
+}

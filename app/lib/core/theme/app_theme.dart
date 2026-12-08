@@ -24,6 +24,9 @@ abstract final class AppColors {
   static const Color alcoholAmber = Color(0xFFD97706);
   static const Color sleepIndigo = Color(0xFF4F46E5);
   static const Color heartRateRose = Color(0xFFE11D48);
+  static const Color errorText = Color(0xFFB91C1C);
+  static const Color errorSurfaceLight = Color(0xFFFEF2F2);
+  static const Color errorSurfaceDark = Color(0xFF3B1A1A);
 }
 
 abstract final class AppSpacing {
@@ -62,9 +65,24 @@ abstract final class AppTheme {
           side: const BorderSide(color: AppColors.lightBorder, width: 1),
         ),
       ),
+      inputDecorationTheme: _inputDecorationTheme(
+        fillColor: AppColors.lightSurface,
+        borderColor: AppColors.lightBorder,
+        focusColor: colorScheme.primary,
+        errorColor: colorScheme.error,
+      ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           minimumSize: const Size(48, 48),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          side: const BorderSide(color: AppColors.lightBorder),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
@@ -100,6 +118,12 @@ abstract final class AppTheme {
           side: const BorderSide(color: AppColors.darkBorder, width: 1),
         ),
       ),
+      inputDecorationTheme: _inputDecorationTheme(
+        fillColor: AppColors.darkSurface,
+        borderColor: AppColors.darkBorder,
+        focusColor: colorScheme.primary,
+        errorColor: colorScheme.error,
+      ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           minimumSize: const Size(48, 48),
@@ -107,6 +131,44 @@ abstract final class AppTheme {
             borderRadius: BorderRadius.circular(12),
           ),
         ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          side: const BorderSide(color: AppColors.darkBorder),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+      ),
+    );
+  }
+
+  static InputDecorationTheme _inputDecorationTheme({
+    required Color fillColor,
+    required Color borderColor,
+    required Color focusColor,
+    required Color errorColor,
+  }) {
+    final baseBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: BorderSide(color: borderColor, width: 1),
+    );
+
+    return InputDecorationTheme(
+      filled: true,
+      fillColor: fillColor,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      border: baseBorder,
+      enabledBorder: baseBorder,
+      focusedBorder: baseBorder.copyWith(
+        borderSide: BorderSide(color: focusColor, width: 1.5),
+      ),
+      errorBorder: baseBorder.copyWith(
+        borderSide: BorderSide(color: errorColor, width: 1.2),
+      ),
+      focusedErrorBorder: baseBorder.copyWith(
+        borderSide: BorderSide(color: errorColor, width: 1.5),
       ),
     );
   }

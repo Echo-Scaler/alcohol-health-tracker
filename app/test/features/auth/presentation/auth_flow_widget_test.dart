@@ -92,10 +92,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Hello, Mya Mya'), findsOneWidget);
-      expect(find.textContaining('10.0 g pure alcohol'), findsOneWidget);
+      expect(find.text("Today's Pure Alcohol"), findsOneWidget);
       expect(await tokenStorage.readToken(), '1|live-token');
 
-      await tester.tap(find.byKey(const Key('sign_out_button')));
+      await tester.tap(find.byKey(const Key('sign_out_icon_button')));
       await tester.pumpAndSettle();
 
       expect(find.text('Welcome back'), findsOneWidget);

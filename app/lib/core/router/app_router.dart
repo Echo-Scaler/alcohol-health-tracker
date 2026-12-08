@@ -1,8 +1,8 @@
 import 'package:alcohol_health_app/features/auth/domain/auth_state.dart';
 import 'package:alcohol_health_app/features/auth/presentation/auth_controller.dart';
-import 'package:alcohol_health_app/features/auth/presentation/auth_home_placeholder_screen.dart';
 import 'package:alcohol_health_app/features/auth/presentation/login_screen.dart';
 import 'package:alcohol_health_app/features/auth/presentation/register_screen.dart';
+import 'package:alcohol_health_app/features/home/presentation/home_dashboard_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -66,7 +66,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.home,
-        builder: (context, state) => const AuthHomePlaceholderScreen(),
+        builder: (context, state) => const HomeDashboardScreen(),
       ),
     ],
   );

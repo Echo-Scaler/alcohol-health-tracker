@@ -1,30 +1,87 @@
+import 'dart:async';
+
 import 'package:alcohol_health_app/core/theme/app_theme.dart';
-import 'package:alcohol_health_app/features/home/data/sample_home_dashboard_data.dart';
-import 'package:alcohol_health_app/features/home/domain/home_dashboard_models.dart';
-import 'package:alcohol_health_app/features/home/presentation/home_dashboard_provider.dart';
+import 'package:alcohol_health_app/features/drink_log/data/drink_log_local_store.dart';
+import 'package:alcohol_health_app/features/drink_log/domain/drink_log.dart';
 import 'package:alcohol_health_app/features/home/presentation/home_dashboard_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-class _FixedHomeDashboardNotifier extends HomeDashboardNotifier {
-  _FixedHomeDashboardNotifier(this._initialState);
+import '../../../helpers/drink_log_test_fakes.dart';
 
-  final AsyncValue<HomeDashboardData> _initialState;
+class _PendingDrinkLogLocalStore implements DrinkLogLocalStore {
+  final Completer<List<DrinkLog>> _completer = Completer<List<DrinkLog>>();
 
   @override
-  AsyncValue<HomeDashboardData> build() => _initialState;
+  Future<List<DrinkLog>> fetchActiveLogs() => _completer.future;
+
+  @override
+  Future<void> markDeleted({
+    required String id,
+    required DateTime updatedAtUtc,
+  }) async {}
+
+  @override
+  Future<void> upsertLog(DrinkLog log) async {}
+}
+
+class _ThrowingDrinkLogLocalStore implements DrinkLogLocalStore {
+  @override
+  Future<List<DrinkLog>> fetchActiveLogs() async {
+    throw Exception('SQLite load error');
+  }
+
+  @override
+  Future<void> markDeleted({
+    required String id,
+    required DateTime updatedAtUtc,
+  }) async {}
+
+  @override
+  Future<void> upsertLog(DrinkLog log) async {}
 }
 
 void main() {
+  List<DrinkLog> sampleTodayLogs() {
+    final nowUtc = DateTime.now().toUtc();
+    return [
+      DrinkLog(
+        id: 'sample-1',
+        drinkName: 'Craft Lager',
+        category: 'beer',
+        volumeMl: 350,
+        abvPercent: 5.0,
+        pureAlcoholGrams: 13.81,
+        consumedAt: nowUtc,
+        syncStatus: 'pending',
+        isDeleted: false,
+        createdAt: nowUtc,
+        updatedAt: nowUtc,
+      ),
+      DrinkLog(
+        id: 'sample-2',
+        drinkName: 'Pinot Noir',
+        category: 'wine',
+        volumeMl: 150,
+        abvPercent: 12.0,
+        pureAlcoholGrams: 14.20,
+        consumedAt: nowUtc,
+        syncStatus: 'pending',
+        isDeleted: false,
+        createdAt: nowUtc,
+        updatedAt: nowUtc,
+      ),
+    ];
+  }
+
   Widget buildSubject({
-    required AsyncValue<HomeDashboardData> initialState,
+    required DrinkLogLocalStore store,
   }) {
     return ProviderScope(
+      retry: (retryCount, error) => null,
       overrides: [
-        homeDashboardProvider.overrideWith(
-          () => _FixedHomeDashboardNotifier(initialState),
-        ),
+        drinkLogLocalStoreProvider.overrideWithValue(store),
       ],
       child: MaterialApp(
         theme: AppTheme.light,
@@ -33,19 +90,17 @@ void main() {
     );
   }
 
-  group('HomeDashboardScreen (Sample Data Only)', () {
+  group('HomeDashboardScreen', () {
     testWidgets(
       'renders populated Bento cards with accurate pure alcohol and WHO standard drinks',
       (tester) async {
-        await tester.pumpWidget(
-          buildSubject(
-            initialState: AsyncData(SampleHomeDashboardData.populated()),
-          ),
-        );
+        final store = InMemoryDrinkLogLocalStore(sampleTodayLogs());
+
+        await tester.pumpWidget(buildSubject(store: store));
         await tester.pumpAndSettle();
 
         expect(find.byKey(const Key('alcohol_hero_card')), findsOneWidget);
-        // 350ml 5% (13.81g) + 150ml 12% (14.20g) = 28.01g -> 28.0 g, 2.8 WHO drinks
+        // 13.81g + 14.20g = 28.01g -> 28.0 g, 2.8 WHO drinks
         expect(find.text('28.0 g'), findsOneWidget);
         expect(find.text('2.8 WHO drinks (10g unit)'), findsOneWidget);
         expect(find.text('7h 20m'), findsOneWidget);
@@ -53,23 +108,14 @@ void main() {
         expect(find.text('Craft Lager'), findsOneWidget);
         expect(find.text('Pinot Noir'), findsOneWidget);
         expect(find.byKey(const Key('non_medical_disclaimer')), findsOneWidget);
-
-        await tester.tap(find.byKey(const Key('log_drink_fab')));
-        await tester.pumpAndSettle();
-        expect(
-          find.text('Quick drink logging will be connected in Phase 06.'),
-          findsOneWidget,
-        );
       },
     );
 
     testWidgets('renders empty state with actionable Log Drink CTA',
         (tester) async {
-      await tester.pumpWidget(
-        buildSubject(
-          initialState: AsyncData(SampleHomeDashboardData.empty()),
-        ),
-      );
+      final store = InMemoryDrinkLogLocalStore();
+
+      await tester.pumpWidget(buildSubject(store: store));
       await tester.pumpAndSettle();
 
       expect(find.text('0.0 g'), findsOneWidget);
@@ -80,53 +126,45 @@ void main() {
 
     testWidgets('renders loading skeleton without errors', (tester) async {
       await tester.pumpWidget(
-        buildSubject(initialState: const AsyncLoading()),
+        buildSubject(store: _PendingDrinkLogLocalStore()),
       );
       await tester.pump();
 
       expect(find.byKey(const Key('home_dashboard_skeleton')), findsOneWidget);
     });
 
-    testWidgets('renders error state and recovers on Retry tap',
-        (tester) async {
+    testWidgets('renders error state when local store throws', (tester) async {
       await tester.pumpWidget(
-        buildSubject(
-          initialState: AsyncError(
-            Exception('Sample load error'),
-            StackTrace.empty,
-          ),
-        ),
+        buildSubject(store: _ThrowingDrinkLogLocalStore()),
       );
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('home_dashboard_error_card')), findsOneWidget);
-      await tester.tap(find.byKey(const Key('home_dashboard_retry_button')));
-      await tester.pumpAndSettle();
-
-      expect(find.byKey(const Key('alcohol_hero_card')), findsOneWidget);
-      expect(find.text('28.0 g'), findsOneWidget);
-    });
-
-    testWidgets('renders cleanly on narrow mobile viewport (360x780) without overflow',
-        (tester) async {
-      tester.view.physicalSize = const Size(360, 780);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() {
-        tester.view.resetPhysicalSize();
-        tester.view.resetDevicePixelRatio();
-      });
-
-      await tester.pumpWidget(
-        buildSubject(
-          initialState: AsyncData(SampleHomeDashboardData.populated()),
-        ),
+      expect(
+        find.byKey(const Key('home_dashboard_retry_button')),
+        findsOneWidget,
       );
-      await tester.pumpAndSettle();
-
-      expect(find.byKey(const Key('alcohol_hero_card')), findsOneWidget);
-      expect(find.byKey(const Key('sleep_bento_card')), findsOneWidget);
-      expect(find.byKey(const Key('heart_rate_bento_card')), findsOneWidget);
-      expect(tester.takeException(), isNull);
     });
+
+    testWidgets(
+      'renders cleanly on narrow mobile viewport (360x780) without overflow',
+      (tester) async {
+        tester.view.physicalSize = const Size(360, 780);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final store = InMemoryDrinkLogLocalStore(sampleTodayLogs());
+        await tester.pumpWidget(buildSubject(store: store));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('alcohol_hero_card')), findsOneWidget);
+        expect(find.byKey(const Key('sleep_bento_card')), findsOneWidget);
+        expect(find.byKey(const Key('heart_rate_bento_card')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 }

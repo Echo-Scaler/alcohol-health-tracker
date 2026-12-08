@@ -1,7 +1,17 @@
 # Project Rules — Alcohol & Health Tracking App
 
-## Git Workflow (Industry Standard — Mandatory)
-- **Every new feature or fix MUST be developed on its own suitably named branch** (`feat/<slug>`, `fix/<slug>`, `hotfix/<slug>`, `refactor/<slug>`, `docs/<slug>`, `ci/<slug>`, `chore/<slug>`). Never commit directly to `main`.
+## Git & CI/CD Workflow (Mandatory — `develop` -> CI/CD Pass -> `main`)
+- **Two Long-Lived Branches**:
+  - `main`: Production-ready branch ONLY. Direct commits or direct pushes to `main` are **strictly prohibited**. Code enters `main` **ONLY from `develop`** after **100% of GitHub Actions CI/CD pipeline checks pass**.
+  - `develop`: Active integration branch. All day-to-day feature, fix, refactor, docs, CI, and chore work branches off `develop` and merges back into `develop`.
+- **Dedicated Branch Per Task (From `develop`)**:
+  - Every task MUST be developed on its own suitably named branch created from up-to-date `develop`:
+    `feat/<slug>`, `fix/<slug>`, `hotfix/<slug>`, `refactor/<slug>`, `docs/<slug>`, `ci/<slug>`, `chore/<slug>`.
+  - Never commit directly to `main` or `develop`.
+- **CI/CD Gate Before `main` Promotion**:
+  - Every PR into `develop` and `main` MUST pass all GitHub Actions jobs (`security-guard`, `api-ci`, `app-ci`).
+  - Never bypass failing checks (`--no-verify`, `continue-on-error: true`, or skipping tests).
+  - Promotion flow: `feat/<slug>` -> PR/merge to `develop` (CI green) -> PR/merge `develop` to `main` (CI green).
 - **Clean Git History**: Make atomic, logical commits after reviewing `git status` and `git diff`. Never stage secrets or `.env` files.
 - **Commit Message Language**: Japanese with Conventional Commit prefix (e.g., `feat(api): 飲酒ログAPIとサーバー側純アルコール計算を実装`).
 - **Push Policy**: NEVER push to remote (`origin`) without explicit user approval.

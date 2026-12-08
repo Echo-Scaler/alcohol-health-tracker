@@ -1,0 +1,64 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: alcohol_health_mysql
+    restart: unless-stopped
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-alcohol_health}
+      MYSQL_USER: ${MYSQL_USER:-alcohol_app}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-alcohol_dev_secret}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-alcohol_root_secret}
+    ports:
+      - "${MYSQL_PORT:-3306}:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u$$MYSQL_USER -p$$MYSQL_PASSWORD"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - alcohol_net
+
+  api:
+    build:
+      context: ./docker/api
+      dockerfile: Dockerfile
+    container_name: alcohol_health_api
+    restart: unless-stopped
+    working_dir: /var/www/html
+    volumes:
+      - ./api:/var/www/html
+    ports:
+      - "${API_PORT:-8000}:8000"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    command: >
+      sh -c "if [ -f artisan ]; then php artisan serve --host=0.0.0.0 --port=8000; else sleep infinity; fi"
+    networks:
+      - alcohol_net
+
+  flutter:
+    build:
+      context: ./docker/flutter
+      dockerfile: Dockerfile
+    profiles:
+      - tools
+    environment:
+      PUB_CACHE: /pub-cache
+    working_dir: /workspace/app
+    volumes:
+      - ./app:/workspace/app
+      - flutter_pub_cache:/pub-cache
+    networks:
+      - alcohol_net
+
+volumes:
+  mysql_data:
+  flutter_pub_cache:
+
+networks:
+  alcohol_net:
+    driver: bridge

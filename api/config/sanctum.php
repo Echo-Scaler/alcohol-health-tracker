@@ -50,7 +50,9 @@ return [
     |
     */
 
-    'expiration' => null,
+    'expiration' => ($sanctumExpiration = env('SANCTUM_TOKEN_EXPIRATION', 43200)) !== null && $sanctumExpiration !== ''
+        ? (int) $sanctumExpiration
+        : null,
 
     /*
     |--------------------------------------------------------------------------

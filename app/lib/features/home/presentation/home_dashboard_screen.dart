@@ -1,7 +1,11 @@
 import 'package:alcohol_health_app/core/config/health_constants.dart';
 import 'package:alcohol_health_app/core/theme/app_theme.dart';
+import 'package:alcohol_health_app/core/utils/alcohol_calculator.dart';
 import 'package:alcohol_health_app/features/auth/presentation/auth_controller.dart';
-import 'package:alcohol_health_app/features/home/presentation/home_dashboard_provider.dart';
+import 'package:alcohol_health_app/features/drink_log/data/drink_log_repository.dart';
+import 'package:alcohol_health_app/features/drink_log/presentation/drink_log_controller.dart';
+import 'package:alcohol_health_app/features/drink_log/presentation/widgets/quick_add_drink_sheet.dart';
+import 'package:alcohol_health_app/features/home/data/sample_home_dashboard_data.dart';
 import 'package:alcohol_health_app/features/home/presentation/widgets/alcohol_hero_card.dart';
 import 'package:alcohol_health_app/features/home/presentation/widgets/health_bento_row.dart';
 import 'package:alcohol_health_app/features/home/presentation/widgets/home_dashboard_skeleton.dart';
@@ -12,23 +16,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 class HomeDashboardScreen extends ConsumerWidget {
   const HomeDashboardScreen({super.key});
 
-  void _showLogDrinkPreview(BuildContext context) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(
-          content: Text('Quick drink logging will be connected in Phase 06.'),
-        ),
-      );
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final authState = ref.watch(authControllerProvider);
-    final dashboardAsync = ref.watch(homeDashboardProvider);
+    final drinkLogsAsync = ref.watch(drinkLogControllerProvider);
     final user = authState.user;
     final standardDrinkUnit =
         user?.effectiveStandardDrinkG ?? HealthConstants.standardDrinkGrams;
+    final sampleHealth = SampleHomeDashboardData.populated();
     final theme = Theme.of(context);
 
     return Scaffold(
@@ -65,7 +60,10 @@ class HomeDashboardScreen extends ConsumerWidget {
       ),
       floatingActionButton: FloatingActionButton.extended(
         key: const Key('log_drink_fab'),
-        onPressed: () => _showLogDrinkPreview(context),
+        onPressed: () => showQuickAddDrinkSheet(
+          context,
+          standardDrinkUnitGrams: standardDrinkUnit,
+        ),
         icon: const Icon(Icons.add_rounded),
         label: const Text('Log Drink'),
       ),
@@ -80,7 +78,7 @@ class HomeDashboardScreen extends ConsumerWidget {
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 640),
-              child: dashboardAsync.when(
+              child: drinkLogsAsync.when(
                 loading: () => const HomeDashboardSkeleton(),
                 error: (error, _) => Card(
                   key: const Key('home_dashboard_error_card'),
@@ -114,53 +112,73 @@ class HomeDashboardScreen extends ConsumerWidget {
                         FilledButton(
                           key: const Key('home_dashboard_retry_button'),
                           onPressed: () => ref
-                              .read(homeDashboardProvider.notifier)
-                              .reloadSample(),
+                              .read(drinkLogControllerProvider.notifier)
+                              .refresh(),
                           child: const Text('Retry'),
                         ),
                       ],
                     ),
                   ),
                 ),
-                data: (data) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      data.dateLabel,
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                data: (allLogs) {
+                  final todayDrinks = DrinkLogRepository.todayLogs(allLogs);
+                  final todayPureAlcohol =
+                      DrinkLogRepository.totalPureAlcoholGrams(todayDrinks);
+                  final todayStandardDrinks =
+                      AlcoholCalculator.calculateStandardDrinks(
+                    pureAlcoholGrams: todayPureAlcohol,
+                    standardDrinkGrams: standardDrinkUnit,
+                  );
+                  final weeklyTrend =
+                      DrinkLogRepository.lastSevenDaysTrend(allLogs);
+
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        'Today · Offline Local Log',
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    AlcoholHeroCard(
-                      pureAlcoholGrams: data.todayPureAlcoholGrams,
-                      standardDrinks:
-                          data.todayStandardDrinks(standardDrinkUnit),
-                      standardDrinkUnitGrams: standardDrinkUnit,
-                      weeklyTrend: data.weeklyTrend,
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    HealthBentoRow(
-                      sleep: data.sleep,
-                      heartRate: data.heartRate,
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    TodayDrinkListSection(
-                      drinks: data.todayDrinks,
-                      onLogDrinkPressed: () => _showLogDrinkPreview(context),
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    Text(
-                      'Personal tracking summary only — not medical advice or a safety verdict.',
-                      key: const Key('non_medical_disclaimer'),
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        height: 1.4,
+                      const SizedBox(height: AppSpacing.sm),
+                      AlcoholHeroCard(
+                        pureAlcoholGrams: todayPureAlcohol,
+                        standardDrinks: todayStandardDrinks,
+                        standardDrinkUnitGrams: standardDrinkUnit,
+                        weeklyTrend: weeklyTrend,
                       ),
-                    ),
-                  ],
-                ),
+                      const SizedBox(height: AppSpacing.md),
+                      HealthBentoRow(
+                        sleep: sampleHealth.sleep,
+                        heartRate: sampleHealth.heartRate,
+                      ),
+                      const SizedBox(height: AppSpacing.lg),
+                      TodayDrinkListSection(
+                        drinks: todayDrinks,
+                        onLogDrinkPressed: () => showQuickAddDrinkSheet(
+                          context,
+                          standardDrinkUnitGrams: standardDrinkUnit,
+                        ),
+                        onDrinkTap: (drink) => showQuickAddDrinkSheet(
+                          context,
+                          standardDrinkUnitGrams: standardDrinkUnit,
+                          existingLog: drink,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.lg),
+                      Text(
+                        'Personal tracking summary only — not medical advice or a safety verdict.',
+                        key: const Key('non_medical_disclaimer'),
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
           ),

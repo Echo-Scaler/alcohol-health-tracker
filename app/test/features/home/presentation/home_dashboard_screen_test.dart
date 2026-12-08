@@ -3,12 +3,17 @@ import 'dart:async';
 import 'package:alcohol_health_app/core/theme/app_theme.dart';
 import 'package:alcohol_health_app/features/drink_log/data/drink_log_local_store.dart';
 import 'package:alcohol_health_app/features/drink_log/domain/drink_log.dart';
+import 'package:alcohol_health_app/features/heart_rate/data/heart_rate_local_store.dart';
+import 'package:alcohol_health_app/features/heart_rate/domain/heart_rate_record.dart';
 import 'package:alcohol_health_app/features/home/presentation/home_dashboard_screen.dart';
+import 'package:alcohol_health_app/features/sleep/data/sleep_local_store.dart';
+import 'package:alcohol_health_app/features/sleep/domain/sleep_record.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../helpers/drink_log_test_fakes.dart';
+import '../../../helpers/health_test_fakes.dart';
 
 class _PendingDrinkLogLocalStore implements DrinkLogLocalStore {
   final Completer<List<DrinkLog>> _completer = Completer<List<DrinkLog>>();
@@ -77,11 +82,45 @@ void main() {
 
   Widget buildSubject({
     required DrinkLogLocalStore store,
+    SleepLocalStore? sleepStore,
+    HeartRateLocalStore? hrStore,
   }) {
+    final nowUtc = DateTime.now().toUtc();
     return ProviderScope(
       retry: (retryCount, error) => null,
       overrides: [
         drinkLogLocalStoreProvider.overrideWithValue(store),
+        sleepLocalStoreProvider.overrideWithValue(
+          sleepStore ??
+              InMemorySleepLocalStore([
+                SleepRecord(
+                  id: 'sleep-1',
+                  sleepStartAt: nowUtc.subtract(const Duration(minutes: 440)),
+                  sleepEndAt: nowUtc,
+                  durationMinutes: 440,
+                  qualityRating: 4,
+                  syncStatus: 'pending',
+                  isDeleted: false,
+                  createdAt: nowUtc,
+                  updatedAt: nowUtc,
+                ),
+              ]),
+        ),
+        heartRateLocalStoreProvider.overrideWithValue(
+          hrStore ??
+              InMemoryHeartRateLocalStore([
+                HeartRateRecord(
+                  id: 'hr-1',
+                  bpm: 62,
+                  context: 'resting',
+                  measuredAt: nowUtc,
+                  syncStatus: 'pending',
+                  isDeleted: false,
+                  createdAt: nowUtc,
+                  updatedAt: nowUtc,
+                ),
+              ]),
+        ),
       ],
       child: MaterialApp(
         theme: AppTheme.light,

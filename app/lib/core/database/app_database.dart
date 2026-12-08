@@ -8,7 +8,7 @@ import 'package:sqflite/sqflite.dart';
 /// stores records offline and tracks `sync_status` for REST API sync.
 class AppDatabase {
   static const String _databaseName = 'alcohol_health_tracker.db';
-  static const int _databaseVersion = 1;
+  static const int _databaseVersion = 2;
 
   Database? _db;
 
@@ -23,31 +23,86 @@ class AppDatabase {
       dbPath,
       version: _databaseVersion,
       onCreate: (db, version) async {
-        await db.execute('''
-          CREATE TABLE drink_logs (
-            id TEXT PRIMARY KEY,
-            drink_name TEXT NOT NULL,
-            category TEXT NOT NULL DEFAULT 'other',
-            volume_ml INTEGER NOT NULL,
-            abv_percent REAL NOT NULL,
-            pure_alcohol_g REAL NOT NULL,
-            consumed_at TEXT NOT NULL,
-            note TEXT,
-            sync_status TEXT NOT NULL DEFAULT 'pending',
-            is_deleted INTEGER NOT NULL DEFAULT 0,
-            created_at TEXT NOT NULL,
-            updated_at TEXT NOT NULL
-          )
-        ''');
-
-        await db.execute('''
-          CREATE INDEX idx_drink_logs_active_consumed
-          ON drink_logs (is_deleted, consumed_at DESC)
-        ''');
+        await _createDrinkLogsTable(db);
+        await _createSleepRecordsTable(db);
+        await _createHeartRateRecordsTable(db);
+      },
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          await _createSleepRecordsTable(db);
+          await _createHeartRateRecordsTable(db);
+        }
       },
     );
 
     return _db!;
+  }
+
+  Future<void> _createDrinkLogsTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS drink_logs (
+        id TEXT PRIMARY KEY,
+        drink_name TEXT NOT NULL,
+        category TEXT NOT NULL DEFAULT 'other',
+        volume_ml INTEGER NOT NULL,
+        abv_percent REAL NOT NULL,
+        pure_alcohol_g REAL NOT NULL,
+        consumed_at TEXT NOT NULL,
+        note TEXT,
+        sync_status TEXT NOT NULL DEFAULT 'pending',
+        is_deleted INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_drink_logs_active_consumed
+      ON drink_logs (is_deleted, consumed_at DESC)
+    ''');
+  }
+
+  Future<void> _createSleepRecordsTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS sleep_records (
+        id TEXT PRIMARY KEY,
+        sleep_start_at TEXT NOT NULL,
+        sleep_end_at TEXT NOT NULL,
+        duration_minutes INTEGER NOT NULL,
+        quality_rating INTEGER,
+        note TEXT,
+        sync_status TEXT NOT NULL DEFAULT 'pending',
+        is_deleted INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_sleep_records_active_start
+      ON sleep_records (is_deleted, sleep_start_at DESC)
+    ''');
+  }
+
+  Future<void> _createHeartRateRecordsTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS heart_rate_records (
+        id TEXT PRIMARY KEY,
+        bpm INTEGER NOT NULL,
+        context TEXT NOT NULL DEFAULT 'resting',
+        measured_at TEXT NOT NULL,
+        note TEXT,
+        sync_status TEXT NOT NULL DEFAULT 'pending',
+        is_deleted INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_heart_rate_records_active_measured
+      ON heart_rate_records (is_deleted, measured_at DESC)
+    ''');
   }
 
   Future<void> close() async {

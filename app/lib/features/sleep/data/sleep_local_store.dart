@@ -1,0 +1,64 @@
+import 'package:alcohol_health_app/core/database/app_database.dart';
+import 'package:alcohol_health_app/features/sleep/domain/sleep_record.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:sqflite/sqflite.dart';
+
+abstract interface class SleepLocalStore {
+  Future<List<SleepRecord>> fetchActiveRecords();
+  Future<void> upsertRecord(SleepRecord record);
+  Future<void> markDeleted({
+    required String id,
+    required DateTime updatedAtUtc,
+  });
+}
+
+class SqfliteSleepLocalStore implements SleepLocalStore {
+  SqfliteSleepLocalStore({required this.database});
+
+  final AppDatabase database;
+
+  @override
+  Future<List<SleepRecord>> fetchActiveRecords() async {
+    final db = await database.open();
+    final rows = await db.query(
+      'sleep_records',
+      where: 'is_deleted = 0',
+      orderBy: 'sleep_start_at DESC, created_at DESC',
+    );
+    return rows.map(SleepRecord.fromMap).toList();
+  }
+
+  @override
+  Future<void> upsertRecord(SleepRecord record) async {
+    final db = await database.open();
+    await db.insert(
+      'sleep_records',
+      record.toMap(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  @override
+  Future<void> markDeleted({
+    required String id,
+    required DateTime updatedAtUtc,
+  }) async {
+    final db = await database.open();
+    await db.update(
+      'sleep_records',
+      {
+        'is_deleted': 1,
+        'sync_status': 'pending',
+        'updated_at': updatedAtUtc.toUtc().toIso8601String(),
+      },
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+}
+
+final sleepLocalStoreProvider = Provider<SleepLocalStore>((ref) {
+  return SqfliteSleepLocalStore(
+    database: ref.watch(appDatabaseProvider),
+  );
+});

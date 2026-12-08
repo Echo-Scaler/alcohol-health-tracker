@@ -1,16 +1,21 @@
 import 'package:alcohol_health_app/core/theme/app_theme.dart';
-import 'package:alcohol_health_app/features/home/domain/home_dashboard_models.dart';
+import 'package:alcohol_health_app/features/heart_rate/domain/heart_rate_record.dart';
+import 'package:alcohol_health_app/features/sleep/domain/sleep_record.dart';
 import 'package:flutter/material.dart';
 
 class HealthBentoRow extends StatelessWidget {
   const HealthBentoRow({
     super.key,
-    this.sleep,
-    this.heartRate,
+    this.latestSleep,
+    this.latestHeartRate,
+    this.onSleepTap,
+    this.onHeartRateTap,
   });
 
-  final SampleSleepSummary? sleep;
-  final SampleHeartRateSummary? heartRate;
+  final SleepRecord? latestSleep;
+  final HeartRateRecord? latestHeartRate;
+  final VoidCallback? onSleepTap;
+  final VoidCallback? onHeartRateTap;
 
   @override
   Widget build(BuildContext context) {
@@ -23,13 +28,12 @@ class HealthBentoRow extends StatelessWidget {
             title: 'Sleep',
             icon: Icons.bedtime_outlined,
             accentColor: AppColors.sleepIndigo,
-            primaryValue: sleep?.formattedDuration ?? '--',
-            subtitle: sleep != null
-                ? '${sleep!.bedtimeLabel} – ${sleep!.wakeTimeLabel}'
-                : 'No record yet',
-            footer: sleep != null
-                ? 'Quality ${sleep!.qualityRating}/5'
-                : 'Log tonight',
+            primaryValue: latestSleep?.formattedDuration ?? '--',
+            subtitle: latestSleep?.formattedLocalWindow ?? 'Tap to log sleep',
+            footer: latestSleep?.qualityRating != null
+                ? 'Quality ${latestSleep!.qualityRating}/5'
+                : (latestSleep != null ? 'Latest log' : '+ Add sleep'),
+            onTap: onSleepTap,
           ),
         ),
         const SizedBox(width: AppSpacing.md),
@@ -39,11 +43,13 @@ class HealthBentoRow extends StatelessWidget {
             title: 'Heart Rate',
             icon: Icons.favorite_border_rounded,
             accentColor: AppColors.heartRateRose,
-            primaryValue: heartRate != null ? '${heartRate!.bpm} bpm' : '--',
-            subtitle: heartRate != null
-                ? '${heartRate!.contextLabel} · ${heartRate!.measuredAtLabel}'
-                : 'No record yet',
-            footer: heartRate != null ? 'Latest reading' : 'Add reading',
+            primaryValue:
+                latestHeartRate != null ? '${latestHeartRate!.bpm} bpm' : '--',
+            subtitle: latestHeartRate != null
+                ? '${HeartRateContexts.label(latestHeartRate!.context)} · ${latestHeartRate!.formattedLocalTime}'
+                : 'Tap to log BPM',
+            footer: latestHeartRate != null ? 'Latest reading' : '+ Add BPM',
+            onTap: onHeartRateTap,
           ),
         ),
       ],
@@ -60,6 +66,7 @@ class _MetricBentoCard extends StatelessWidget {
     required this.primaryValue,
     required this.subtitle,
     required this.footer,
+    this.onTap,
   });
 
   final Key cardKey;
@@ -69,6 +76,7 @@ class _MetricBentoCard extends StatelessWidget {
   final String primaryValue;
   final String subtitle;
   final String footer;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -76,68 +84,77 @@ class _MetricBentoCard extends StatelessWidget {
 
     return Card(
       key: cardKey,
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 32,
-                  height: 32,
-                  decoration: BoxDecoration(
-                    color: accentColor.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(9),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      color: accentColor.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(icon, color: accentColor, size: 18),
                   ),
-                  child: Icon(icon, color: accentColor, size: 18),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
+                  Icon(
+                    Icons.add_circle_outline_rounded,
+                    size: 18,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.md),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  primaryValue,
+                  style: AppTheme.metricValueStyle.copyWith(
+                    fontSize: 24,
+                    color: theme.colorScheme.onSurface,
+                  ),
                 ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.md),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(
-                primaryValue,
-                style: AppTheme.metricValueStyle.copyWith(
-                  fontSize: 24,
-                  color: theme.colorScheme.onSurface,
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              subtitle,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-                fontFeatures: const [FontFeature.tabularFigures()],
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                footer,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: accentColor,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              footer,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: accentColor,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

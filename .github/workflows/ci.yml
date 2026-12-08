@@ -93,9 +93,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Flutter (stable)
+      - name: Setup Flutter (3.44.0 — parity with Docker)
         uses: subosito/flutter-action@v2
         with:
+          flutter-version: "3.44.0"
           channel: stable
           cache: true
 

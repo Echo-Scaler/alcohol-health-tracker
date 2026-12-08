@@ -1,11 +1,13 @@
 import 'package:alcohol_health_app/app.dart';
 import 'package:alcohol_health_app/core/network/dio_client.dart';
 import 'package:alcohol_health_app/core/storage/secure_token_storage.dart';
+import 'package:alcohol_health_app/features/drink_log/data/drink_log_local_store.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../helpers/auth_test_fakes.dart';
+import '../../../helpers/drink_log_test_fakes.dart';
 
 void main() {
   Widget buildTestApp({
@@ -15,6 +17,9 @@ void main() {
     return ProviderScope(
       overrides: [
         tokenStorageProvider.overrideWithValue(tokenStorage),
+        drinkLogLocalStoreProvider.overrideWithValue(
+          InMemoryDrinkLogLocalStore(),
+        ),
       ],
       child: _AdapterBootstrap(
         adapter: adapter,

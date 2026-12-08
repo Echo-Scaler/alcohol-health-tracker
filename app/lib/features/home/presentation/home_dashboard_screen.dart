@@ -5,11 +5,14 @@ import 'package:alcohol_health_app/features/auth/presentation/auth_controller.da
 import 'package:alcohol_health_app/features/drink_log/data/drink_log_repository.dart';
 import 'package:alcohol_health_app/features/drink_log/presentation/drink_log_controller.dart';
 import 'package:alcohol_health_app/features/drink_log/presentation/widgets/quick_add_drink_sheet.dart';
-import 'package:alcohol_health_app/features/home/data/sample_home_dashboard_data.dart';
+import 'package:alcohol_health_app/features/heart_rate/presentation/heart_rate_controller.dart';
+import 'package:alcohol_health_app/features/heart_rate/presentation/widgets/quick_add_heart_rate_sheet.dart';
 import 'package:alcohol_health_app/features/home/presentation/widgets/alcohol_hero_card.dart';
 import 'package:alcohol_health_app/features/home/presentation/widgets/health_bento_row.dart';
 import 'package:alcohol_health_app/features/home/presentation/widgets/home_dashboard_skeleton.dart';
 import 'package:alcohol_health_app/features/home/presentation/widgets/today_drink_list_section.dart';
+import 'package:alcohol_health_app/features/sleep/presentation/sleep_controller.dart';
+import 'package:alcohol_health_app/features/sleep/presentation/widgets/quick_add_sleep_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -20,11 +23,21 @@ class HomeDashboardScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final authState = ref.watch(authControllerProvider);
     final drinkLogsAsync = ref.watch(drinkLogControllerProvider);
+    final sleepAsync = ref.watch(sleepControllerProvider);
+    final heartRateAsync = ref.watch(heartRateControllerProvider);
     final user = authState.user;
     final standardDrinkUnit =
         user?.effectiveStandardDrinkG ?? HealthConstants.standardDrinkGrams;
-    final sampleHealth = SampleHomeDashboardData.populated();
     final theme = Theme.of(context);
+
+    final latestSleep = sleepAsync.maybeWhen(
+      data: (items) => items.isNotEmpty ? items.first : null,
+      orElse: () => null,
+    );
+    final latestHeartRate = heartRateAsync.maybeWhen(
+      data: (items) => items.isNotEmpty ? items.first : null,
+      orElse: () => null,
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -150,8 +163,11 @@ class HomeDashboardScreen extends ConsumerWidget {
                       ),
                       const SizedBox(height: AppSpacing.md),
                       HealthBentoRow(
-                        sleep: sampleHealth.sleep,
-                        heartRate: sampleHealth.heartRate,
+                        latestSleep: latestSleep,
+                        latestHeartRate: latestHeartRate,
+                        onSleepTap: () => showQuickAddSleepSheet(context),
+                        onHeartRateTap: () =>
+                            showQuickAddHeartRateSheet(context),
                       ),
                       const SizedBox(height: AppSpacing.lg),
                       TodayDrinkListSection(

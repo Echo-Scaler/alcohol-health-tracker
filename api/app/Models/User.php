@@ -1,21 +1,23 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Laravel\Sanctum\HasApiTokens;
 
-#[Fillable(['name', 'email', 'password'])]
+#[Fillable(['name', 'email', 'password', 'timezone', 'standard_drink_g'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+    use HasApiTokens, HasFactory, Notifiable;
 
     /**
      * Get the attributes that should be cast.
@@ -27,6 +29,20 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'standard_drink_g' => 'float',
         ];
+    }
+
+    /**
+     * Resolve the effective standard drink gram constant for this user,
+     * falling back to the configured WHO default (10.0g).
+     */
+    public function effectiveStandardDrinkGrams(): float
+    {
+        if ($this->standard_drink_g !== null && $this->standard_drink_g > 0) {
+            return (float) $this->standard_drink_g;
+        }
+
+        return (float) config('health.standard_drink_grams', 10.0);
     }
 }

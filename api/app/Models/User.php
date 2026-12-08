@@ -43,6 +43,22 @@ class User extends Authenticatable
     }
 
     /**
+     * @return HasMany<SleepRecord, $this>
+     */
+    public function sleepRecords(): HasMany
+    {
+        return $this->hasMany(SleepRecord::class);
+    }
+
+    /**
+     * @return HasMany<HeartRateRecord, $this>
+     */
+    public function heartRateRecords(): HasMany
+    {
+        return $this->hasMany(HeartRateRecord::class);
+    }
+
+    /**
      * Resolve the effective standard drink gram constant for this user,
      * falling back to the configured WHO default (10.0g).
      */

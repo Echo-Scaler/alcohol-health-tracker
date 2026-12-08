@@ -5,6 +5,8 @@ import 'package:sqflite/sqflite.dart';
 
 abstract interface class SleepLocalStore {
   Future<List<SleepRecord>> fetchActiveRecords();
+  Future<List<SleepRecord>> fetchPendingRecords();
+  Future<SleepRecord?> findById(String id);
   Future<void> upsertRecord(SleepRecord record);
   Future<void> markDeleted({
     required String id,
@@ -26,6 +28,32 @@ class SqfliteSleepLocalStore implements SleepLocalStore {
       orderBy: 'sleep_start_at DESC, created_at DESC',
     );
     return rows.map(SleepRecord.fromMap).toList();
+  }
+
+  @override
+  Future<List<SleepRecord>> fetchPendingRecords() async {
+    final db = await database.open();
+    final rows = await db.query(
+      'sleep_records',
+      where: "sync_status = 'pending'",
+      orderBy: 'updated_at ASC',
+    );
+    return rows.map(SleepRecord.fromMap).toList();
+  }
+
+  @override
+  Future<SleepRecord?> findById(String id) async {
+    final db = await database.open();
+    final rows = await db.query(
+      'sleep_records',
+      where: 'id = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
+    if (rows.isEmpty) {
+      return null;
+    }
+    return SleepRecord.fromMap(rows.first);
   }
 
   @override

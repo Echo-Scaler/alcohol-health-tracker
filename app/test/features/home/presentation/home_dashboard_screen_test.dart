@@ -22,6 +22,12 @@ class _PendingDrinkLogLocalStore implements DrinkLogLocalStore {
   Future<List<DrinkLog>> fetchActiveLogs() => _completer.future;
 
   @override
+  Future<List<DrinkLog>> fetchPendingLogs() async => [];
+
+  @override
+  Future<DrinkLog?> findById(String id) async => null;
+
+  @override
   Future<void> markDeleted({
     required String id,
     required DateTime updatedAtUtc,
@@ -36,6 +42,12 @@ class _ThrowingDrinkLogLocalStore implements DrinkLogLocalStore {
   Future<List<DrinkLog>> fetchActiveLogs() async {
     throw Exception('SQLite load error');
   }
+
+  @override
+  Future<List<DrinkLog>> fetchPendingLogs() async => [];
+
+  @override
+  Future<DrinkLog?> findById(String id) async => null;
 
   @override
   Future<void> markDeleted({

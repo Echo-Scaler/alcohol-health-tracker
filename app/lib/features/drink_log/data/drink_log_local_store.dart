@@ -6,6 +6,8 @@ import 'package:sqflite/sqflite.dart';
 /// Persistence contract for local offline drink logs.
 abstract interface class DrinkLogLocalStore {
   Future<List<DrinkLog>> fetchActiveLogs();
+  Future<List<DrinkLog>> fetchPendingLogs();
+  Future<DrinkLog?> findById(String id);
   Future<void> upsertLog(DrinkLog log);
   Future<void> markDeleted({
     required String id,
@@ -27,6 +29,32 @@ class SqfliteDrinkLogLocalStore implements DrinkLogLocalStore {
       orderBy: 'consumed_at DESC, created_at DESC',
     );
     return rows.map(DrinkLog.fromMap).toList();
+  }
+
+  @override
+  Future<List<DrinkLog>> fetchPendingLogs() async {
+    final db = await database.open();
+    final rows = await db.query(
+      'drink_logs',
+      where: "sync_status = 'pending'",
+      orderBy: 'updated_at ASC',
+    );
+    return rows.map(DrinkLog.fromMap).toList();
+  }
+
+  @override
+  Future<DrinkLog?> findById(String id) async {
+    final db = await database.open();
+    final rows = await db.query(
+      'drink_logs',
+      where: 'id = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
+    if (rows.isEmpty) {
+      return null;
+    }
+    return DrinkLog.fromMap(rows.first);
   }
 
   @override

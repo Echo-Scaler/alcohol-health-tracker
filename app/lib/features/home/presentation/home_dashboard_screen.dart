@@ -13,6 +13,8 @@ import 'package:alcohol_health_app/features/home/presentation/widgets/home_dashb
 import 'package:alcohol_health_app/features/home/presentation/widgets/today_drink_list_section.dart';
 import 'package:alcohol_health_app/features/sleep/presentation/sleep_controller.dart';
 import 'package:alcohol_health_app/features/sleep/presentation/widgets/quick_add_sleep_sheet.dart';
+import 'package:alcohol_health_app/features/sync/presentation/sync_controller.dart';
+import 'package:alcohol_health_app/features/sync/presentation/widgets/sync_status_pill.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -61,6 +63,7 @@ class HomeDashboardScreen extends ConsumerWidget {
           ],
         ),
         actions: [
+          const SyncStatusPill(),
           IconButton(
             key: const Key('sign_out_icon_button'),
             tooltip: 'Sign Out',
@@ -81,13 +84,16 @@ class HomeDashboardScreen extends ConsumerWidget {
         label: const Text('Log Drink'),
       ),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.md,
-            AppSpacing.sm,
-            AppSpacing.md,
-            96,
-          ),
+        child: RefreshIndicator(
+          onRefresh: () => ref.read(syncControllerProvider.notifier).syncNow(),
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.sm,
+              AppSpacing.md,
+              96,
+            ),
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 640),
@@ -200,6 +206,7 @@ class HomeDashboardScreen extends ConsumerWidget {
           ),
         ),
       ),
+    ),
     );
   }
 }

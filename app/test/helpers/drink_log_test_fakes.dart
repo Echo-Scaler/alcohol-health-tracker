@@ -22,6 +22,18 @@ class InMemoryDrinkLogLocalStore implements DrinkLogLocalStore {
   }
 
   @override
+  Future<List<DrinkLog>> fetchPendingLogs() async {
+    final pending = _items.values
+        .where((log) => log.syncStatus == 'pending')
+        .toList()
+      ..sort((a, b) => a.updatedAt.compareTo(b.updatedAt));
+    return pending;
+  }
+
+  @override
+  Future<DrinkLog?> findById(String id) async => _items[id];
+
+  @override
   Future<void> upsertLog(DrinkLog log) async {
     _items[log.id] = log;
   }

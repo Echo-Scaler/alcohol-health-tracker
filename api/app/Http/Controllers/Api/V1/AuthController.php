@@ -11,6 +11,7 @@ use App\Http\Requests\V1\Auth\RegisterRequest;
 use App\Http\Requests\V1\Auth\UpdatePreferencesRequest;
 use App\Http\Resources\V1\UserResource;
 use App\Models\DailyCheckIn;
+use App\Models\DrinkCatalogItem;
 use App\Models\DrinkLog;
 use App\Models\HeartRateRecord;
 use App\Models\SleepRecord;
@@ -149,6 +150,8 @@ class AuthController extends Controller
             SleepRecord::withTrashed()->where('user_id', $user->id)->forceDelete();
             HeartRateRecord::withTrashed()->where('user_id', $user->id)->forceDelete();
             DailyCheckIn::withTrashed()->where('user_id', $user->id)->forceDelete();
+            DB::table('user_favorite_drinks')->where('user_id', $user->id)->delete();
+            DrinkCatalogItem::withTrashed()->where('user_id', $user->id)->forceDelete();
             UserGoal::where('user_id', $user->id)->delete();
             $user->tokens()->delete();
             $user->delete();

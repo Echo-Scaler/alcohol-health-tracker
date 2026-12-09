@@ -33,9 +33,11 @@ class DrinkLog extends Model
     public const CATEGORIES = [
         'beer',
         'wine',
+        'whisky',
         'spirits',
         'cocktail',
         'sake',
+        'shochu',
         'other',
     ];
 

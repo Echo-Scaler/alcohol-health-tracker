@@ -1,5 +1,9 @@
 import 'package:alcohol_health_app/core/theme/app_theme.dart';
 import 'package:alcohol_health_app/core/utils/alcohol_calculator.dart';
+import 'package:alcohol_health_app/features/drink_catalog/domain/drink_catalog_item.dart';
+import 'package:alcohol_health_app/features/drink_catalog/presentation/drink_catalog_controller.dart';
+import 'package:alcohol_health_app/features/drink_catalog/presentation/widgets/barcode_scanner_sheet.dart';
+import 'package:alcohol_health_app/features/drink_catalog/presentation/widgets/drink_database_sheet.dart';
 import 'package:alcohol_health_app/features/drink_log/domain/drink_log.dart';
 import 'package:alcohol_health_app/features/drink_log/presentation/drink_log_controller.dart';
 import 'package:flutter/material.dart';
@@ -162,6 +166,33 @@ class _QuickAddDrinkSheetState extends ConsumerState<QuickAddDrinkSheet> {
       _abvController.text = preset.abvPercent.toStringAsFixed(1);
       _submitError = null;
     });
+  }
+
+  void _applyCatalogSelection(DrinkSelectionResult result) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _selectedPresetId = null;
+      _nameController.text = result.drinkName;
+      _selectedCategory = result.category;
+      _selectedUnitLabel = result.unitLabel;
+      _volumeController.text = result.volumeMl.toString();
+      _abvController.text = result.abvPercent.toStringAsFixed(1);
+      _submitError = null;
+    });
+  }
+
+  Future<void> _openDrinkDatabase() async {
+    final result = await showDrinkDatabaseSheet(context);
+    if (result != null && mounted) {
+      _applyCatalogSelection(result);
+    }
+  }
+
+  Future<void> _openBarcodeScanner() async {
+    final result = await showBarcodeScannerSheet(context);
+    if (result != null && mounted) {
+      _applyCatalogSelection(result);
+    }
   }
 
   void _addCurrentToBasket() {
@@ -474,6 +505,37 @@ class _QuickAddDrinkSheetState extends ConsumerState<QuickAddDrinkSheet> {
               ],
               if (!_isEditing) ...[
                 const SizedBox(height: AppSpacing.md),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        key: const Key('open_drink_database_button'),
+                        onPressed: _isSaving ? null : _openDrinkDatabase,
+                        icon: const Icon(Icons.menu_book_rounded, size: 18),
+                        label: const Text(
+                          'Database',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        key: const Key('open_barcode_scanner_button'),
+                        onPressed: _isSaving ? null : _openBarcodeScanner,
+                        icon: const Icon(Icons.qr_code_scanner_rounded, size: 18),
+                        label: const Text(
+                          'Scan Bottle',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                ..._buildFavoritesSection(theme),
+                const SizedBox(height: AppSpacing.md),
                 Text(
                   'Quick Presets',
                   style: theme.textTheme.labelMedium?.copyWith(
@@ -691,5 +753,58 @@ class _QuickAddDrinkSheetState extends ConsumerState<QuickAddDrinkSheet> {
         ),
       ),
     );
+  }
+
+  List<Widget> _buildFavoritesSection(ThemeData theme) {
+    final catalogItems =
+        ref.watch(drinkCatalogControllerProvider).asData?.value ??
+            const <DrinkCatalogItem>[];
+    final favorites = catalogItems.where((item) => item.isFavorite).toList();
+    if (favorites.isEmpty) {
+      return const [];
+    }
+
+    return [
+      const SizedBox(height: AppSpacing.md),
+      Text(
+        'Favorite Drinks',
+        key: const Key('quick_add_favorites_header'),
+        style: theme.textTheme.labelMedium?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      const SizedBox(height: AppSpacing.xs),
+      Wrap(
+        spacing: AppSpacing.sm,
+        runSpacing: AppSpacing.xs,
+        children: favorites.take(6).map((item) {
+          return ActionChip(
+            key: Key('favorite_chip_${item.id}'),
+            avatar: const Icon(
+              Icons.favorite_rounded,
+              size: 16,
+              color: AppColors.heartRateRose,
+            ),
+            label: Text(
+              '${item.name} · ${item.defaultVolumeMl}ml',
+            ),
+            onPressed: _isSaving
+                ? null
+                : () => _applyCatalogSelection(
+                      DrinkSelectionResult(
+                        drinkName: item.name,
+                        brand: item.brand,
+                        category: item.category,
+                        volumeMl: item.defaultVolumeMl,
+                        unitLabel: item.defaultUnitLabel,
+                        abvPercent: item.abvPercent,
+                        barcode: item.barcode,
+                      ),
+                    ),
+          );
+        }).toList(),
+      ),
+    ];
   }
 }

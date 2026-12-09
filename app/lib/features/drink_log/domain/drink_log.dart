@@ -2,9 +2,11 @@ abstract final class DrinkCategories {
   static const List<String> all = [
     'beer',
     'wine',
-    'spirits',
-    'cocktail',
+    'whisky',
     'sake',
+    'shochu',
+    'cocktail',
+    'spirits',
     'other',
   ];
 
@@ -14,12 +16,16 @@ abstract final class DrinkCategories {
         return 'Beer';
       case 'wine':
         return 'Wine';
-      case 'spirits':
-        return 'Spirits';
-      case 'cocktail':
-        return 'Cocktail';
+      case 'whisky':
+        return 'Whisky';
       case 'sake':
         return 'Sake';
+      case 'shochu':
+        return 'Shochu';
+      case 'cocktail':
+        return 'Cocktail';
+      case 'spirits':
+        return 'Spirits';
       default:
         return 'Other';
     }

@@ -9,7 +9,7 @@ import 'package:sqflite/sqflite.dart';
 /// stores records offline and tracks `sync_status` for REST API sync.
 class AppDatabase {
   static const String _databaseName = 'alcohol_health_tracker.db';
-  static const int _databaseVersion = 5;
+  static const int _databaseVersion = 6;
 
   Database? _db;
 
@@ -30,6 +30,7 @@ class AppDatabase {
         await _createAppPreferencesTable(db);
         await _createUserGoalsTable(db);
         await _createDailyCheckInsTable(db);
+        await _createDrinkCatalogTables(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) {
@@ -50,6 +51,9 @@ class AppDatabase {
         if (oldVersion < 5) {
           await _createUserGoalsTable(db);
           await _createDailyCheckInsTable(db);
+        }
+        if (oldVersion < 6) {
+          await _createDrinkCatalogTables(db);
         }
       },
     );
@@ -174,6 +178,37 @@ class AppDatabase {
     ''');
   }
 
+  Future<void> _createDrinkCatalogTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS drink_catalog_items (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        brand TEXT,
+        category TEXT NOT NULL DEFAULT 'other',
+        default_volume_ml INTEGER NOT NULL,
+        default_unit_label TEXT NOT NULL DEFAULT 'serving',
+        abv_percent REAL NOT NULL,
+        barcode TEXT,
+        serving_presets_json TEXT,
+        is_custom INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_drink_catalog_barcode
+      ON drink_catalog_items (barcode)
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS favorite_drink_ids (
+        drink_catalog_item_id TEXT PRIMARY KEY,
+        created_at TEXT NOT NULL
+      )
+    ''');
+  }
+
   Future<void> clearHealthTables() async {
     final db = await open();
     await db.transaction((txn) async {
@@ -182,6 +217,8 @@ class AppDatabase {
       await txn.delete('heart_rate_records');
       await txn.delete('user_goals');
       await txn.delete('daily_check_ins');
+      await txn.delete('drink_catalog_items');
+      await txn.delete('favorite_drink_ids');
     });
   }
 

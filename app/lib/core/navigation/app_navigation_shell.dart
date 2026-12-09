@@ -51,6 +51,12 @@ class AppNavigationShell extends StatelessWidget {
               selectedIcon: Icon(Icons.bar_chart_rounded),
               label: 'History',
             ),
+            NavigationDestination(
+              key: Key('nav_tab_profile'),
+              icon: Icon(Icons.person_outline_rounded),
+              selectedIcon: Icon(Icons.person_rounded),
+              label: 'Profile',
+            ),
           ],
         ),
       ),

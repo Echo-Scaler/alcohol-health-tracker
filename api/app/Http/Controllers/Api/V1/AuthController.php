@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\V1\Auth\LoginRequest;
 use App\Http\Requests\V1\Auth\RegisterRequest;
+use App\Http\Requests\V1\Auth\UpdatePreferencesRequest;
 use App\Http\Resources\V1\UserResource;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
@@ -66,6 +67,35 @@ class AuthController extends Controller
     {
         return response()->json([
             'user' => new UserResource($request->user()),
+        ]);
+    }
+
+    public function updatePreferences(UpdatePreferencesRequest $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $validated = $request->validated();
+
+        $updates = [];
+        if (array_key_exists('name', $validated)) {
+            $updates['name'] = $validated['name'];
+        }
+        if (array_key_exists('timezone', $validated)) {
+            $updates['timezone'] = $validated['timezone'];
+        }
+        if (array_key_exists('standard_drink_g', $validated)) {
+            $updates['standard_drink_g'] = $validated['standard_drink_g'] !== null
+                ? round((float) $validated['standard_drink_g'], 2)
+                : null;
+        }
+
+        if ($updates !== []) {
+            $user->fill($updates);
+            $user->save();
+        }
+
+        return response()->json([
+            'user' => new UserResource($user->fresh()),
         ]);
     }
 

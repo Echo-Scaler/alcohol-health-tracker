@@ -228,4 +228,77 @@ class AuthApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('user.id', $user->id);
     }
+
+    public function test_update_preferences_requires_authentication(): void
+    {
+        $this->patchJson('/api/v1/auth/preferences', [
+            'name' => 'Unauthorized',
+        ])->assertUnauthorized();
+    }
+
+    public function test_update_preferences_updates_name_timezone_and_standard_drink_g(): void
+    {
+        $user = User::factory()->create([
+            'name' => 'Old Name',
+            'timezone' => 'UTC',
+            'standard_drink_g' => null,
+        ]);
+
+        $token = $user->createToken('iPhone 16')->plainTextToken;
+
+        $this->withToken($token)
+            ->patchJson('/api/v1/auth/preferences', [
+                'name' => '  Kyaw Wai Yan  ',
+                'timezone' => 'Asia/Yangon',
+                'standard_drink_g' => 14.0,
+            ])
+            ->assertOk()
+            ->assertJsonPath('user.name', 'Kyaw Wai Yan')
+            ->assertJsonPath('user.timezone', 'Asia/Yangon')
+            ->assertJsonPath('user.standard_drink_g', 14)
+            ->assertJsonPath('user.effective_standard_drink_g', 14);
+
+        $user->refresh();
+        $this->assertSame('Kyaw Wai Yan', $user->name);
+        $this->assertSame('Asia/Yangon', $user->timezone);
+        $this->assertEquals(14.0, (float) $user->standard_drink_g);
+    }
+
+    public function test_update_preferences_allows_resetting_standard_drink_to_who_default(): void
+    {
+        $user = User::factory()->create([
+            'standard_drink_g' => 14.0,
+        ]);
+
+        $token = $user->createToken('Pixel 9')->plainTextToken;
+
+        $this->withToken($token)
+            ->patchJson('/api/v1/auth/preferences', [
+                'standard_drink_g' => null,
+            ])
+            ->assertOk()
+            ->assertJsonPath('user.standard_drink_g', null)
+            ->assertJsonPath('user.effective_standard_drink_g', 10);
+    }
+
+    public function test_update_preferences_rejects_out_of_bounds_standard_drink_and_invalid_timezone(): void
+    {
+        $user = User::factory()->create();
+        $token = $user->createToken('Pixel 9')->plainTextToken;
+
+        $this->withToken($token)
+            ->patchJson('/api/v1/auth/preferences', [
+                'timezone' => 'Mars/Olympus',
+                'standard_drink_g' => 3.5,
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['timezone', 'standard_drink_g']);
+
+        $this->withToken($token)
+            ->patchJson('/api/v1/auth/preferences', [
+                'standard_drink_g' => 30.0,
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['standard_drink_g']);
+    }
 }

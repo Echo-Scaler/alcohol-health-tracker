@@ -1,5 +1,7 @@
 import 'package:alcohol_health_app/core/router/app_router.dart';
 import 'package:alcohol_health_app/core/theme/app_theme.dart';
+import 'package:alcohol_health_app/core/widgets/bento_surface.dart';
+import 'package:alcohol_health_app/core/widgets/brand_mark.dart';
 import 'package:alcohol_health_app/features/auth/presentation/auth_controller.dart';
 import 'package:alcohol_health_app/features/auth/presentation/widgets/auth_error_banner.dart';
 import 'package:flutter/material.dart';
@@ -57,28 +59,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Align(
+                      const Align(
                         alignment: Alignment.centerLeft,
-                        child: Container(
-                          width: 48,
-                          height: 48,
-                          decoration: BoxDecoration(
-                            color: theme.colorScheme.primary
-                                .withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: Icon(
-                            Icons.water_drop_outlined,
-                            color: theme.colorScheme.primary,
-                            size: 26,
-                          ),
-                        ),
+                        child: BrandMark(size: 52),
                       ),
                       const SizedBox(height: AppSpacing.lg),
+                      const EditorialKicker('Personal Wellness Journal'),
+                      const SizedBox(height: AppSpacing.xs),
                       Text(
                         'Welcome back',
                         style: theme.textTheme.headlineMedium?.copyWith(
                           fontWeight: FontWeight.w700,
+                          letterSpacing: -0.5,
                         ),
                       ),
                       const SizedBox(height: AppSpacing.sm),

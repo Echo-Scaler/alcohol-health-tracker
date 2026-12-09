@@ -1,6 +1,7 @@
 import 'package:alcohol_health_app/core/config/health_constants.dart';
 import 'package:alcohol_health_app/core/theme/app_theme.dart';
 import 'package:alcohol_health_app/core/theme/theme_mode_controller.dart';
+import 'package:alcohol_health_app/core/widgets/bento_surface.dart';
 import 'package:alcohol_health_app/features/auth/presentation/auth_controller.dart';
 import 'package:alcohol_health_app/features/profile/presentation/widgets/data_export_sheet.dart';
 import 'package:alcohol_health_app/features/profile/presentation/widgets/delete_account_dialog.dart';
@@ -198,7 +199,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             AppSpacing.md,
             AppSpacing.sm,
             AppSpacing.md,
-            32,
+            AppSpacing.dockClearance,
           ),
           child: Center(
             child: ConstrainedBox(
@@ -206,12 +207,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Card(
+                  BentoSurface(
                     key: const Key('profile_account_card'),
-                    child: Padding(
-                      padding: const EdgeInsets.all(AppSpacing.md),
-                      child: Row(
-                        children: [
+                    radius: AppRadii.hero,
+                    accentTint: AppColors.primaryBotanical,
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    child: Row(
+                      children: [
                           Container(
                             width: 48,
                             height: 48,
@@ -281,7 +283,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           ),
                         ],
                       ),
-                    ),
                   ),
                   const SizedBox(height: AppSpacing.md),
                   Card(
@@ -470,11 +471,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     ),
                   ),
                   const SizedBox(height: AppSpacing.md),
-                  Card(
+                  BentoSurface(
                     key: const Key('profile_appearance_card'),
-                    child: Padding(
-                      padding: const EdgeInsets.all(AppSpacing.md),
-                      child: Column(
+                    child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Text(
@@ -528,14 +527,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           ),
                         ],
                       ),
-                    ),
                   ),
                   const SizedBox(height: AppSpacing.md),
-                  Card(
+                  BentoSurface(
                     key: const Key('profile_sync_card'),
-                    child: Padding(
-                      padding: const EdgeInsets.all(AppSpacing.md),
-                      child: Column(
+                    child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Wrap(
@@ -585,14 +581,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           ),
                         ],
                       ),
-                    ),
                   ),
                   const SizedBox(height: AppSpacing.md),
-                  Card(
+                  BentoSurface(
                     key: const Key('profile_privacy_card'),
-                    child: Padding(
-                      padding: const EdgeInsets.all(AppSpacing.md),
-                      child: Column(
+                    child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Text(
@@ -634,7 +627,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           ),
                         ],
                       ),
-                    ),
                   ),
                   const SizedBox(height: AppSpacing.md),
                   OutlinedButton.icon(

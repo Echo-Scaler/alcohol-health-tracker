@@ -110,7 +110,7 @@ class _HistoryTrendsScreenState extends ConsumerState<HistoryTrendsScreen> {
               AppSpacing.md,
               AppSpacing.sm,
               AppSpacing.md,
-              32,
+              AppSpacing.dockClearance,
             ),
             child: Center(
               child: ConstrainedBox(

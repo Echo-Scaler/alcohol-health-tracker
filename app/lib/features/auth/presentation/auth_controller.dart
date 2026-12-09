@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:alcohol_health_app/core/database/app_database.dart';
 import 'package:alcohol_health_app/core/network/api_exception.dart';
 import 'package:alcohol_health_app/core/network/dio_client.dart';
 import 'package:alcohol_health_app/features/auth/data/auth_repository.dart';
@@ -148,6 +149,34 @@ class AuthController extends Notifier<AuthState> {
       return error.message;
     } catch (_) {
       return 'Unable to update preferences. Please try again.';
+    }
+  }
+
+  Future<String?> deleteAccount({
+    required String currentPassword,
+  }) async {
+    try {
+      await ref.read(authRepositoryProvider).deleteAccount(
+            currentPassword: currentPassword,
+          );
+      try {
+        await ref.read(localDataClearerProvider).clearAllHealthData();
+      } catch (_) {
+        // Proceed with sign-out even if local DB was not initialized yet.
+      }
+      if (!ref.mounted) {
+        return null;
+      }
+      state = const AuthState.unauthenticated();
+      return null;
+    } on ApiException catch (error) {
+      final passwordErrors = error.fieldErrors['current_password'];
+      if (passwordErrors != null && passwordErrors.isNotEmpty) {
+        return passwordErrors.first;
+      }
+      return error.message;
+    } catch (_) {
+      return 'Unable to delete account. Please try again.';
     }
   }
 

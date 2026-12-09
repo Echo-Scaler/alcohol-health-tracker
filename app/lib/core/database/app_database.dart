@@ -118,6 +118,15 @@ class AppDatabase {
     ''');
   }
 
+  Future<void> clearHealthTables() async {
+    final db = await open();
+    await db.transaction((txn) async {
+      await txn.delete('drink_logs');
+      await txn.delete('sleep_records');
+      await txn.delete('heart_rate_records');
+    });
+  }
+
   Future<void> close() async {
     final existing = _db;
     if (existing != null && existing.isOpen) {
@@ -127,10 +136,31 @@ class AppDatabase {
   }
 }
 
+abstract class LocalDataClearer {
+  Future<void> clearAllHealthData();
+}
+
+class SqliteLocalDataClearer implements LocalDataClearer {
+  SqliteLocalDataClearer({required this.database});
+
+  final AppDatabase database;
+
+  @override
+  Future<void> clearAllHealthData() {
+    return database.clearHealthTables();
+  }
+}
+
 final appDatabaseProvider = Provider<AppDatabase>((ref) {
   final database = AppDatabase();
   ref.onDispose(() {
     database.close();
   });
   return database;
+});
+
+final localDataClearerProvider = Provider<LocalDataClearer>((ref) {
+  return SqliteLocalDataClearer(
+    database: ref.watch(appDatabaseProvider),
+  );
 });

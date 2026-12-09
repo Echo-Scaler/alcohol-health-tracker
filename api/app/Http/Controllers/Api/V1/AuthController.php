@@ -5,13 +5,18 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\V1\Auth\DeleteAccountRequest;
 use App\Http\Requests\V1\Auth\LoginRequest;
 use App\Http\Requests\V1\Auth\RegisterRequest;
 use App\Http\Requests\V1\Auth\UpdatePreferencesRequest;
 use App\Http\Resources\V1\UserResource;
+use App\Models\DrinkLog;
+use App\Models\HeartRateRecord;
+use App\Models\SleepRecord;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\PersonalAccessToken;
@@ -109,6 +114,37 @@ class AuthController extends Controller
 
         return response()->json([
             'message' => 'Logged out successfully.',
+        ]);
+    }
+
+    /**
+     * Permanently deletes the authenticated user's account, tokens, and all
+     * associated health tracking records after verifying their current password.
+     *
+     * @throws ValidationException
+     */
+    public function deleteAccount(DeleteAccountRequest $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $validated = $request->validated();
+
+        if (! Hash::check($validated['current_password'], $user->password)) {
+            throw ValidationException::withMessages([
+                'current_password' => ['The provided password is incorrect.'],
+            ]);
+        }
+
+        DB::transaction(function () use ($user): void {
+            DrinkLog::withTrashed()->where('user_id', $user->id)->forceDelete();
+            SleepRecord::withTrashed()->where('user_id', $user->id)->forceDelete();
+            HeartRateRecord::withTrashed()->where('user_id', $user->id)->forceDelete();
+            $user->tokens()->delete();
+            $user->delete();
+        });
+
+        return response()->json([
+            'message' => 'Account and personal health data permanently deleted.',
         ]);
     }
 }

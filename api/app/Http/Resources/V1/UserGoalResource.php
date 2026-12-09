@@ -28,6 +28,13 @@ class UserGoalResource extends JsonResource
             'weekly_alcohol_free_days_target' => (int) $this->weekly_alcohol_free_days_target,
             'is_paused' => (bool) $this->is_paused,
             'paused_at' => $this->paused_at?->toIso8601String(),
+            'currency_code' => (string) ($this->currency_code ?? 'JPY'),
+            'avg_spend_per_drinking_day' => $this->avg_spend_per_drinking_day !== null
+                ? round((float) $this->avg_spend_per_drinking_day, 2)
+                : null,
+            'monthly_savings_goal' => $this->monthly_savings_goal !== null
+                ? round((float) $this->monthly_savings_goal, 2)
+                : null,
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];
     }

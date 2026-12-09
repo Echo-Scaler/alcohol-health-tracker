@@ -8,6 +8,9 @@ class UserGoal {
     required this.weeklyAlcoholFreeDaysTarget,
     required this.isPaused,
     this.pausedAt,
+    this.currencyCode = 'JPY',
+    this.avgSpendPerDrinkingDay,
+    this.monthlySavingsGoal,
     required this.syncStatus,
     required this.updatedAt,
   });
@@ -17,6 +20,9 @@ class UserGoal {
   final int weeklyAlcoholFreeDaysTarget;
   final bool isPaused;
   final DateTime? pausedAt;
+  final String currencyCode;
+  final double? avgSpendPerDrinkingDay;
+  final double? monthlySavingsGoal;
   final String syncStatus;
   final DateTime updatedAt;
 
@@ -29,6 +35,11 @@ class UserGoal {
     bool? isPaused,
     DateTime? pausedAt,
     bool clearPausedAt = false,
+    String? currencyCode,
+    double? avgSpendPerDrinkingDay,
+    bool clearAvgSpend = false,
+    double? monthlySavingsGoal,
+    bool clearMonthlySavingsGoal = false,
     String? syncStatus,
     DateTime? updatedAt,
   }) {
@@ -43,6 +54,13 @@ class UserGoal {
           weeklyAlcoholFreeDaysTarget ?? this.weeklyAlcoholFreeDaysTarget,
       isPaused: isPaused ?? this.isPaused,
       pausedAt: clearPausedAt ? null : (pausedAt ?? this.pausedAt),
+      currencyCode: currencyCode ?? this.currencyCode,
+      avgSpendPerDrinkingDay: clearAvgSpend
+          ? null
+          : (avgSpendPerDrinkingDay ?? this.avgSpendPerDrinkingDay),
+      monthlySavingsGoal: clearMonthlySavingsGoal
+          ? null
+          : (monthlySavingsGoal ?? this.monthlySavingsGoal),
       syncStatus: syncStatus ?? this.syncStatus,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -56,6 +74,9 @@ class UserGoal {
       'weekly_alcohol_free_days_target': weeklyAlcoholFreeDaysTarget,
       'is_paused': isPaused ? 1 : 0,
       'paused_at': pausedAt?.toUtc().toIso8601String(),
+      'currency_code': currencyCode,
+      'avg_spend_per_drinking_day': avgSpendPerDrinkingDay,
+      'monthly_savings_goal': monthlySavingsGoal,
       'sync_status': syncStatus,
       'updated_at': updatedAt.toUtc().toIso8601String(),
     };
@@ -73,6 +94,10 @@ class UserGoal {
       isPaused: (map['is_paused'] as num?)?.toInt() == 1,
       pausedAt:
           pausedAtRaw != null ? DateTime.parse(pausedAtRaw).toUtc() : null,
+      currencyCode: (map['currency_code'] as String?) ?? 'JPY',
+      avgSpendPerDrinkingDay:
+          (map['avg_spend_per_drinking_day'] as num?)?.toDouble(),
+      monthlySavingsGoal: (map['monthly_savings_goal'] as num?)?.toDouble(),
       syncStatus: (map['sync_status'] as String?) ?? 'synced',
       updatedAt: DateTime.parse(map['updated_at'] as String).toUtc(),
     );

@@ -14,6 +14,14 @@ class HistoryTimelineSection extends StatelessWidget {
     required this.onDrinkTap,
     required this.onSleepTap,
     required this.onHeartRateTap,
+    this.searchController,
+    this.onSearchChanged,
+    this.sortOrder = HistorySortOrder.newest,
+    this.onSortChanged,
+    this.drinkCategoryFilter = 'all',
+    this.onDrinkCategoryChanged,
+    this.activeRangeBanner,
+    this.onClearRangeBanner,
     super.key,
   });
 
@@ -24,6 +32,14 @@ class HistoryTimelineSection extends StatelessWidget {
   final ValueChanged<DrinkLog> onDrinkTap;
   final ValueChanged<SleepRecord> onSleepTap;
   final ValueChanged<HeartRateRecord> onHeartRateTap;
+  final TextEditingController? searchController;
+  final ValueChanged<String>? onSearchChanged;
+  final HistorySortOrder sortOrder;
+  final ValueChanged<HistorySortOrder>? onSortChanged;
+  final String drinkCategoryFilter;
+  final ValueChanged<String>? onDrinkCategoryChanged;
+  final String? activeRangeBanner;
+  final VoidCallback? onClearRangeBanner;
 
   @override
   Widget build(BuildContext context) {
@@ -32,12 +48,69 @@ class HistoryTimelineSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          'Timeline',
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Timeline',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            if (onSortChanged != null)
+              DropdownButton<HistorySortOrder>(
+                key: const Key('history_sort_dropdown'),
+                value: sortOrder,
+                underline: const SizedBox.shrink(),
+                isDense: true,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
+                ),
+                items: HistorySortOrder.values
+                    .map(
+                      (order) => DropdownMenuItem(
+                        value: order,
+                        child: Text(order.label),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (value) {
+                  if (value != null) {
+                    onSortChanged!(value);
+                  }
+                },
+              ),
+          ],
         ),
+        if (activeRangeBanner != null) ...[
+          const SizedBox(height: AppSpacing.xs),
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppSpacing.xs,
+            children: [
+              InputChip(
+                key: const Key('history_active_range_chip'),
+                label: Text(activeRangeBanner!),
+                onDeleted: onClearRangeBanner,
+              ),
+            ],
+          ),
+        ],
+        if (onSearchChanged != null) ...[
+          const SizedBox(height: AppSpacing.sm),
+          TextField(
+            key: const Key('history_search_field'),
+            controller: searchController,
+            decoration: const InputDecoration(
+              hintText: 'Search drink name, category, or note...',
+              prefixIcon: Icon(Icons.search_rounded, size: 20),
+              isDense: true,
+            ),
+            onChanged: onSearchChanged,
+          ),
+        ],
         const SizedBox(height: AppSpacing.sm),
         Wrap(
           spacing: AppSpacing.sm,
@@ -51,6 +124,38 @@ class HistoryTimelineSection extends StatelessWidget {
             );
           }).toList(),
         ),
+        if (onDrinkCategoryChanged != null &&
+            (selectedFilter == HistoryCategoryFilter.all ||
+                selectedFilter == HistoryCategoryFilter.drinks)) ...[
+          const SizedBox(height: AppSpacing.xs),
+          SizedBox(
+            height: 36,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: const [
+                'all',
+                'beer',
+                'wine',
+                'whisky',
+                'sake',
+                'shochu',
+                'cocktail',
+              ].map((cat) {
+                return Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: FilterChip(
+                    key: Key('history_drink_cat_$cat'),
+                    label: Text(
+                      cat == 'all' ? 'All Drinks' : DrinkCategories.label(cat),
+                    ),
+                    selected: drinkCategoryFilter == cat,
+                    onSelected: (_) => onDrinkCategoryChanged!(cat),
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+        ],
         const SizedBox(height: AppSpacing.md),
         if (dayGroups.isEmpty)
           Card(

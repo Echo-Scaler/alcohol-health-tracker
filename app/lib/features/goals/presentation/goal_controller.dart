@@ -21,11 +21,37 @@ class GoalController extends AsyncNotifier<UserGoal?> {
     final current = state.asData?.value;
     final saved = await ref.read(goalRepositoryProvider).saveGoal(
           dailyMaxStandardDrinks: dailyMaxStandardDrinks,
-          weeklyMaxStandardDrinks: weeklyMaxStandardDrinks,
+          weeklyMaxStandardDrinks: weeklyAlcoholFreeDaysTarget >= 0
+              ? weeklyMaxStandardDrinks
+              : null,
           weeklyAlcoholFreeDaysTarget: weeklyAlcoholFreeDaysTarget,
           isPaused: isPaused,
           existingPausedAt: current?.pausedAt,
           wasPaused: current?.isPaused ?? false,
+          currencyCode: current?.currencyCode ?? 'JPY',
+          avgSpendPerDrinkingDay: current?.avgSpendPerDrinkingDay,
+          monthlySavingsGoal: current?.monthlySavingsGoal,
+        );
+    state = AsyncValue.data(saved);
+  }
+
+  Future<void> saveSavingsSettings({
+    required String currencyCode,
+    double? avgSpendPerDrinkingDay,
+    double? monthlySavingsGoal,
+  }) async {
+    final current = state.asData?.value;
+    final saved = await ref.read(goalRepositoryProvider).saveGoal(
+          dailyMaxStandardDrinks: current?.dailyMaxStandardDrinks,
+          weeklyMaxStandardDrinks: current?.weeklyMaxStandardDrinks,
+          weeklyAlcoholFreeDaysTarget:
+              current?.weeklyAlcoholFreeDaysTarget ?? 2,
+          isPaused: current?.isPaused ?? false,
+          existingPausedAt: current?.pausedAt,
+          wasPaused: current?.isPaused ?? false,
+          currencyCode: currencyCode,
+          avgSpendPerDrinkingDay: avgSpendPerDrinkingDay,
+          monthlySavingsGoal: monthlySavingsGoal,
         );
     state = AsyncValue.data(saved);
   }

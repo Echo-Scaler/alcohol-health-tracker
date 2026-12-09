@@ -127,11 +127,42 @@ abstract final class HistoryAggregator {
     required List<SleepRecord> sleepRecords,
     required List<HeartRateRecord> heartRateRecords,
     DateTime? now,
+    DateTime? customStartDate,
+    DateTime? customEndDate,
+    DateTime? selectedDay,
+    String searchQuery = '',
+    String? drinkCategoryFilter,
+    HistorySortOrder sortOrder = HistorySortOrder.newest,
   }) {
     final localNow = (now ?? DateTime.now()).toLocal();
     final todayStart = DateTime(localNow.year, localNow.month, localNow.day);
-    final windowStart = todayStart.subtract(Duration(days: range.days - 1));
-    final windowEndExclusive = todayStart.add(const Duration(days: 1));
+
+    final DateTime windowStart;
+    final DateTime windowEndExclusive;
+    if (selectedDay != null) {
+      windowStart = DateTime(selectedDay.year, selectedDay.month, selectedDay.day);
+      windowEndExclusive = windowStart.add(const Duration(days: 1));
+    } else if (customStartDate != null && customEndDate != null) {
+      windowStart = DateTime(
+        customStartDate.year,
+        customStartDate.month,
+        customStartDate.day,
+      );
+      windowEndExclusive = DateTime(
+        customEndDate.year,
+        customEndDate.month,
+        customEndDate.day,
+      ).add(const Duration(days: 1));
+    } else {
+      windowStart = todayStart.subtract(Duration(days: range.days - 1));
+      windowEndExclusive = todayStart.add(const Duration(days: 1));
+    }
+
+    final normalizedQuery = searchQuery.trim().toLowerCase();
+    final normalizedDrinkCat =
+        (drinkCategoryFilter == null || drinkCategoryFilter == 'all')
+            ? null
+            : drinkCategoryFilter;
 
     bool isInWindow(DateTime utcTime) {
       final local = utcTime.toLocal();
@@ -143,55 +174,94 @@ abstract final class HistoryAggregator {
     if (filter == HistoryCategoryFilter.all ||
         filter == HistoryCategoryFilter.drinks) {
       for (final log in drinkLogs) {
-        if (isInWindow(log.consumedAt)) {
-          entries.add(
-            HistoryTimelineEntry(
-              id: 'drink_${log.id}',
-              type: HistoryEntryType.drink,
-              timestampUtc: log.consumedAt.toUtc(),
-              syncStatus: log.syncStatus,
-              drinkLog: log,
-            ),
-          );
+        if (!isInWindow(log.consumedAt)) continue;
+        if (normalizedDrinkCat != null && log.category != normalizedDrinkCat) {
+          continue;
         }
+        if (normalizedQuery.isNotEmpty) {
+          final nameHit = log.drinkName.toLowerCase().contains(normalizedQuery);
+          final noteHit =
+              (log.note ?? '').toLowerCase().contains(normalizedQuery);
+          final catHit = log.category.toLowerCase().contains(normalizedQuery);
+          if (!nameHit && !noteHit && !catHit) continue;
+        }
+        entries.add(
+          HistoryTimelineEntry(
+            id: 'drink_${log.id}',
+            type: HistoryEntryType.drink,
+            timestampUtc: log.consumedAt.toUtc(),
+            syncStatus: log.syncStatus,
+            drinkLog: log,
+          ),
+        );
       }
     }
 
-    if (filter == HistoryCategoryFilter.all ||
-        filter == HistoryCategoryFilter.sleep) {
+    if ((filter == HistoryCategoryFilter.all ||
+            filter == HistoryCategoryFilter.sleep) &&
+        normalizedDrinkCat == null) {
       for (final record in sleepRecords) {
-        if (isInWindow(record.sleepEndAt)) {
-          entries.add(
-            HistoryTimelineEntry(
-              id: 'sleep_${record.id}',
-              type: HistoryEntryType.sleep,
-              timestampUtc: record.sleepEndAt.toUtc(),
-              syncStatus: record.syncStatus,
-              sleepRecord: record,
-            ),
-          );
+        if (!isInWindow(record.sleepEndAt)) continue;
+        if (normalizedQuery.isNotEmpty) {
+          final noteHit =
+              (record.note ?? '').toLowerCase().contains(normalizedQuery);
+          if (!noteHit && !'sleep'.contains(normalizedQuery)) continue;
         }
+        entries.add(
+          HistoryTimelineEntry(
+            id: 'sleep_${record.id}',
+            type: HistoryEntryType.sleep,
+            timestampUtc: record.sleepEndAt.toUtc(),
+            syncStatus: record.syncStatus,
+            sleepRecord: record,
+          ),
+        );
       }
     }
 
-    if (filter == HistoryCategoryFilter.all ||
-        filter == HistoryCategoryFilter.heartRate) {
+    if ((filter == HistoryCategoryFilter.all ||
+            filter == HistoryCategoryFilter.heartRate) &&
+        normalizedDrinkCat == null) {
       for (final record in heartRateRecords) {
-        if (isInWindow(record.measuredAt)) {
-          entries.add(
-            HistoryTimelineEntry(
-              id: 'hr_${record.id}',
-              type: HistoryEntryType.heartRate,
-              timestampUtc: record.measuredAt.toUtc(),
-              syncStatus: record.syncStatus,
-              heartRateRecord: record,
-            ),
-          );
+        if (!isInWindow(record.measuredAt)) continue;
+        if (normalizedQuery.isNotEmpty) {
+          final noteHit =
+              (record.note ?? '').toLowerCase().contains(normalizedQuery);
+          final ctxHit = record.context.toLowerCase().contains(normalizedQuery);
+          if (!noteHit && !ctxHit && !'heart rate'.contains(normalizedQuery)) {
+            continue;
+          }
         }
+        entries.add(
+          HistoryTimelineEntry(
+            id: 'hr_${record.id}',
+            type: HistoryEntryType.heartRate,
+            timestampUtc: record.measuredAt.toUtc(),
+            syncStatus: record.syncStatus,
+            heartRateRecord: record,
+          ),
+        );
       }
     }
 
-    entries.sort((a, b) => b.timestampUtc.compareTo(a.timestampUtc));
+    switch (sortOrder) {
+      case HistorySortOrder.newest:
+        entries.sort((a, b) => b.timestampUtc.compareTo(a.timestampUtc));
+      case HistorySortOrder.oldest:
+        entries.sort((a, b) => a.timestampUtc.compareTo(b.timestampUtc));
+      case HistorySortOrder.highestAlcohol:
+        entries.sort((a, b) {
+          final cmp = (b.drinkLog?.pureAlcoholGrams ?? -1)
+              .compareTo(a.drinkLog?.pureAlcoholGrams ?? -1);
+          return cmp != 0 ? cmp : b.timestampUtc.compareTo(a.timestampUtc);
+        });
+      case HistorySortOrder.highestCost:
+        entries.sort((a, b) {
+          final cmp = (b.drinkLog?.costAmount ?? -1)
+              .compareTo(a.drinkLog?.costAmount ?? -1);
+          return cmp != 0 ? cmp : b.timestampUtc.compareTo(a.timestampUtc);
+        });
+    }
 
     final grouped = <DateTime, List<HistoryTimelineEntry>>{};
     for (final entry in entries) {
@@ -200,7 +270,10 @@ abstract final class HistoryAggregator {
       grouped.putIfAbsent(dayKey, () => <HistoryTimelineEntry>[]).add(entry);
     }
 
-    final sortedDays = grouped.keys.toList()..sort((a, b) => b.compareTo(a));
+    final sortedDays = grouped.keys.toList()
+      ..sort((a, b) => sortOrder == HistorySortOrder.oldest
+          ? a.compareTo(b)
+          : b.compareTo(a));
 
     return sortedDays.map((day) {
       final dayEntries = grouped[day]!;

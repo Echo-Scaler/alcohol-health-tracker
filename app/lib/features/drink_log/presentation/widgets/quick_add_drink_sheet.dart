@@ -18,6 +18,7 @@ class _BasketDraftItem {
     required this.quantity,
     required this.unitLabel,
     required this.abvPercent,
+    this.costAmount,
     this.note,
   });
 
@@ -27,6 +28,7 @@ class _BasketDraftItem {
   final int quantity;
   final String unitLabel;
   final double abvPercent;
+  final double? costAmount;
   final String? note;
 
   double get pureAlcoholGrams => AlcoholCalculator.calculatePureAlcoholGrams(
@@ -43,6 +45,7 @@ class _BasketDraftItem {
       quantity: quantity ?? this.quantity,
       unitLabel: unitLabel,
       abvPercent: abvPercent,
+      costAmount: costAmount,
       note: note,
     );
   }
@@ -84,6 +87,7 @@ class _QuickAddDrinkSheetState extends ConsumerState<QuickAddDrinkSheet> {
   late final TextEditingController _nameController;
   late final TextEditingController _volumeController;
   late final TextEditingController _abvController;
+  late final TextEditingController _costController;
   late final TextEditingController _noteController;
 
   late String _selectedCategory;
@@ -108,6 +112,15 @@ class _QuickAddDrinkSheetState extends ConsumerState<QuickAddDrinkSheet> {
     _abvController = TextEditingController(
       text: existing != null ? existing.abvPercent.toStringAsFixed(1) : '',
     );
+    _costController = TextEditingController(
+      text: existing?.costAmount != null
+          ? existing!.costAmount!.toStringAsFixed(
+              existing.costAmount! == existing.costAmount!.roundToDouble()
+                  ? 0
+                  : 2,
+            )
+          : '',
+    );
     _noteController = TextEditingController(text: existing?.note ?? '');
     _selectedCategory = existing?.category ?? 'beer';
     _selectedUnitLabel = existing?.unitLabel ?? 'bottle';
@@ -119,6 +132,7 @@ class _QuickAddDrinkSheetState extends ConsumerState<QuickAddDrinkSheet> {
     _nameController.dispose();
     _volumeController.dispose();
     _abvController.dispose();
+    _costController.dispose();
     _noteController.dispose();
     super.dispose();
   }
@@ -202,6 +216,7 @@ class _QuickAddDrinkSheetState extends ConsumerState<QuickAddDrinkSheet> {
     }
     final volume = int.parse(_volumeController.text.trim());
     final abv = double.parse(_abvController.text.trim());
+    final cost = double.tryParse(_costController.text.trim());
     final note = _noteController.text.trim();
 
     HapticFeedback.selectionClick();
@@ -214,6 +229,7 @@ class _QuickAddDrinkSheetState extends ConsumerState<QuickAddDrinkSheet> {
           quantity: _quantity,
           unitLabel: _selectedUnitLabel,
           abvPercent: abv,
+          costAmount: cost,
           note: note.isEmpty ? null : note,
         ),
       );
@@ -221,6 +237,7 @@ class _QuickAddDrinkSheetState extends ConsumerState<QuickAddDrinkSheet> {
       _nameController.clear();
       _volumeController.clear();
       _abvController.clear();
+      _costController.clear();
       _noteController.clear();
       _quantity = 1;
       _submitError = null;
@@ -249,6 +266,7 @@ class _QuickAddDrinkSheetState extends ConsumerState<QuickAddDrinkSheet> {
       final existing = widget.existingLog;
 
       if (existing != null) {
+        final parsedCost = double.tryParse(_costController.text.trim());
         await controller.updateDrink(
           existing: existing,
           drinkName: _nameController.text.trim(),
@@ -257,9 +275,12 @@ class _QuickAddDrinkSheetState extends ConsumerState<QuickAddDrinkSheet> {
           quantity: _quantity,
           unitLabel: _selectedUnitLabel,
           abvPercent: double.parse(_abvController.text.trim()),
+          costAmount: parsedCost,
+          clearCostAmount: _costController.text.trim().isEmpty,
           note: _noteController.text,
         );
       } else if (_basket.isNotEmpty) {
+        final parsedCost = double.tryParse(_costController.text.trim());
         final itemsToSave = [
           ..._basket,
           if (hasCurrentInput)
@@ -270,6 +291,7 @@ class _QuickAddDrinkSheetState extends ConsumerState<QuickAddDrinkSheet> {
               quantity: _quantity,
               unitLabel: _selectedUnitLabel,
               abvPercent: double.parse(_abvController.text.trim()),
+              costAmount: parsedCost,
               note: _noteController.text.trim().isEmpty
                   ? null
                   : _noteController.text.trim(),
@@ -286,6 +308,7 @@ class _QuickAddDrinkSheetState extends ConsumerState<QuickAddDrinkSheet> {
                   quantity: item.quantity,
                   unitLabel: item.unitLabel,
                   abvPercent: item.abvPercent,
+                  costAmount: item.costAmount,
                   note: item.note,
                 ),
               )
@@ -299,6 +322,7 @@ class _QuickAddDrinkSheetState extends ConsumerState<QuickAddDrinkSheet> {
           quantity: _quantity,
           unitLabel: _selectedUnitLabel,
           abvPercent: double.parse(_abvController.text.trim()),
+          costAmount: double.tryParse(_costController.text.trim()),
           note: _noteController.text,
         );
       }
@@ -685,6 +709,32 @@ class _QuickAddDrinkSheetState extends ConsumerState<QuickAddDrinkSheet> {
                         : (_) => setState(() => _selectedUnitLabel = unit),
                   );
                 }).toList(),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              TextFormField(
+                key: const Key('drink_cost_field'),
+                controller: _costController,
+                enabled: !_isSaving,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                textInputAction: TextInputAction.next,
+                decoration: const InputDecoration(
+                  labelText: 'Cost (optional)',
+                  hintText: 'e.g. 500',
+                  prefixIcon: Icon(Icons.payments_outlined),
+                ),
+                validator: (value) {
+                  final raw = value?.trim() ?? '';
+                  if (raw.isEmpty) {
+                    return null;
+                  }
+                  final parsed = double.tryParse(raw);
+                  if (parsed == null || parsed < 0 || parsed > 10000000) {
+                    return 'Enter a valid cost (>= 0).';
+                  }
+                  return null;
+                },
               ),
               const SizedBox(height: AppSpacing.md),
               TextFormField(

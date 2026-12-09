@@ -4,13 +4,19 @@ import 'package:alcohol_health_app/features/auth/presentation/auth_controller.da
 import 'package:alcohol_health_app/features/drink_log/domain/drink_log.dart';
 import 'package:alcohol_health_app/features/drink_log/presentation/drink_log_controller.dart';
 import 'package:alcohol_health_app/features/drink_log/presentation/widgets/quick_add_drink_sheet.dart';
+import 'package:alcohol_health_app/features/goals/presentation/goal_controller.dart';
 import 'package:alcohol_health_app/features/heart_rate/domain/heart_rate_record.dart';
 import 'package:alcohol_health_app/features/heart_rate/presentation/heart_rate_controller.dart';
 import 'package:alcohol_health_app/features/heart_rate/presentation/widgets/quick_add_heart_rate_sheet.dart';
+import 'package:alcohol_health_app/features/history/domain/alcohol_stats_and_savings.dart';
 import 'package:alcohol_health_app/features/history/domain/history_aggregator.dart';
 import 'package:alcohol_health_app/features/history/domain/history_models.dart';
+import 'package:alcohol_health_app/features/history/presentation/widgets/alcohol_statistics_bento_card.dart';
+import 'package:alcohol_health_app/features/history/presentation/widgets/financial_savings_bento_card.dart';
 import 'package:alcohol_health_app/features/history/presentation/widgets/history_summary_bento.dart';
 import 'package:alcohol_health_app/features/history/presentation/widgets/history_timeline_section.dart';
+import 'package:alcohol_health_app/features/history/presentation/widgets/monthly_calendar_heatmap_card.dart';
+import 'package:alcohol_health_app/features/history/presentation/widgets/savings_goal_editor_sheet.dart';
 import 'package:alcohol_health_app/features/home/presentation/widgets/home_dashboard_skeleton.dart';
 import 'package:alcohol_health_app/features/insights/domain/health_insights_analyzer.dart';
 import 'package:alcohol_health_app/features/insights/presentation/widgets/personal_insights_bento_card.dart';
@@ -31,8 +37,43 @@ class HistoryTrendsScreen extends ConsumerStatefulWidget {
 }
 
 class _HistoryTrendsScreenState extends ConsumerState<HistoryTrendsScreen> {
+  final _searchController = TextEditingController();
   HistoryRange _selectedRange = HistoryRange.sevenDays;
   HistoryCategoryFilter _selectedFilter = HistoryCategoryFilter.all;
+  HistorySortOrder _sortOrder = HistorySortOrder.newest;
+  String _drinkCategoryFilter = 'all';
+  DateTime _calendarMonth = DateTime(
+    DateTime.now().year,
+    DateTime.now().month,
+  );
+  DateTime? _selectedCalendarDay;
+  DateTimeRange? _customDateRange;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickCustomDateRange() async {
+    final now = DateTime.now();
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(now.year - 2),
+      lastDate: now,
+      initialDateRange: _customDateRange ??
+          DateTimeRange(
+            start: now.subtract(const Duration(days: 13)),
+            end: now,
+          ),
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _customDateRange = picked;
+        _selectedCalendarDay = null;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -41,6 +82,7 @@ class _HistoryTrendsScreenState extends ConsumerState<HistoryTrendsScreen> {
     final drinkLogsAsync = ref.watch(drinkLogControllerProvider);
     final sleepAsync = ref.watch(sleepControllerProvider);
     final heartRateAsync = ref.watch(heartRateControllerProvider);
+    final goal = ref.watch(goalControllerProvider).asData?.value;
 
     final standardDrinkUnit = authState.user?.effectiveStandardDrinkG ??
         HealthConstants.standardDrinkGrams;
@@ -69,13 +111,51 @@ class _HistoryTrendsScreenState extends ConsumerState<HistoryTrendsScreen> {
       standardDrinkUnitGrams: standardDrinkUnit,
     );
 
+    final calendarCells = AlcoholStatsAndSavingsCalculator.buildMonthlyCalendar(
+      year: _calendarMonth.year,
+      month: _calendarMonth.month,
+      drinkLogs: drinkLogs,
+    );
+    final monthlyStats =
+        AlcoholStatsAndSavingsCalculator.buildMonthlyStatistics(
+      year: _calendarMonth.year,
+      month: _calendarMonth.month,
+      drinkLogs: drinkLogs,
+      standardDrinkUnitGrams: standardDrinkUnit,
+    );
+    final savingsReport =
+        AlcoholStatsAndSavingsCalculator.buildFinancialSavings(
+      year: _calendarMonth.year,
+      month: _calendarMonth.month,
+      drinkLogs: drinkLogs,
+      goal: goal,
+    );
+
     final dayGroups = HistoryAggregator.buildTimeline(
       range: _selectedRange,
       filter: _selectedFilter,
       drinkLogs: drinkLogs,
       sleepRecords: sleepRecords,
       heartRateRecords: heartRateRecords,
+      customStartDate: _customDateRange?.start,
+      customEndDate: _customDateRange?.end,
+      selectedDay: _selectedCalendarDay,
+      searchQuery: _searchController.text,
+      drinkCategoryFilter: _drinkCategoryFilter,
+      sortOrder: _sortOrder,
     );
+
+    String? activeRangeBanner;
+    if (_selectedCalendarDay != null) {
+      final d = _selectedCalendarDay!;
+      activeRangeBanner =
+          'Filtered day: ${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    } else if (_customDateRange != null) {
+      final s = _customDateRange!.start;
+      final e = _customDateRange!.end;
+      activeRangeBanner =
+          'Range: ${s.month}/${s.day} – ${e.month}/${e.day}';
+    }
 
     return Scaffold(
       appBar: AppBar(
@@ -96,8 +176,14 @@ class _HistoryTrendsScreenState extends ConsumerState<HistoryTrendsScreen> {
             ),
           ],
         ),
-        actions: const [
-          Padding(
+        actions: [
+          IconButton(
+            key: const Key('history_date_range_button'),
+            tooltip: 'Custom date range',
+            onPressed: _pickCustomDateRange,
+            icon: const Icon(Icons.date_range_rounded),
+          ),
+          const Padding(
             padding: EdgeInsets.only(right: AppSpacing.sm),
             child: SyncStatusPill(),
           ),
@@ -142,11 +228,17 @@ class _HistoryTrendsScreenState extends ConsumerState<HistoryTrendsScreen> {
                                 segments: const [
                                   ButtonSegment<HistoryRange>(
                                     value: HistoryRange.sevenDays,
-                                    label: Text('Last 7 Days'),
+                                    label: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text('Last 7 Days'),
+                                    ),
                                   ),
                                   ButtonSegment<HistoryRange>(
                                     value: HistoryRange.thirtyDays,
-                                    label: Text('Last 30 Days'),
+                                    label: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text('Last 30 Days'),
+                                    ),
                                   ),
                                 ],
                                 selected: {_selectedRange},
@@ -154,12 +246,51 @@ class _HistoryTrendsScreenState extends ConsumerState<HistoryTrendsScreen> {
                                   if (selection.isNotEmpty) {
                                     setState(() {
                                       _selectedRange = selection.first;
+                                      _customDateRange = null;
+                                      _selectedCalendarDay = null;
                                     });
                                   }
                                 },
                               ),
                               const SizedBox(height: AppSpacing.md),
                               HistorySummaryBento(summary: summary),
+                              const SizedBox(height: AppSpacing.md),
+                              MonthlyCalendarHeatmapCard(
+                                year: _calendarMonth.year,
+                                month: _calendarMonth.month,
+                                cells: calendarCells,
+                                selectedDay: _selectedCalendarDay,
+                                onPreviousMonth: () => setState(() {
+                                  _calendarMonth = DateTime(
+                                    _calendarMonth.year,
+                                    _calendarMonth.month - 1,
+                                  );
+                                  _selectedCalendarDay = null;
+                                }),
+                                onNextMonth: () => setState(() {
+                                  _calendarMonth = DateTime(
+                                    _calendarMonth.year,
+                                    _calendarMonth.month + 1,
+                                  );
+                                  _selectedCalendarDay = null;
+                                }),
+                                onDaySelected: (day) => setState(() {
+                                  _selectedCalendarDay = day;
+                                  if (day != null) {
+                                    _customDateRange = null;
+                                  }
+                                }),
+                              ),
+                              const SizedBox(height: AppSpacing.md),
+                              AlcoholStatisticsBentoCard(report: monthlyStats),
+                              const SizedBox(height: AppSpacing.md),
+                              FinancialSavingsBentoCard(
+                                report: savingsReport,
+                                onEditPressed: () => showSavingsGoalEditorSheet(
+                                  context,
+                                  existingGoal: goal,
+                                ),
+                              ),
                               const SizedBox(height: AppSpacing.md),
                               PersonalInsightsBentoCard(
                                 initialWeekly: true,
@@ -179,10 +310,29 @@ class _HistoryTrendsScreenState extends ConsumerState<HistoryTrendsScreen> {
                                     _selectedFilter = filter;
                                   });
                                 },
+                                searchController: _searchController,
+                                onSearchChanged: (_) => setState(() {}),
+                                sortOrder: _sortOrder,
+                                onSortChanged: (order) => setState(() {
+                                  _sortOrder = order;
+                                }),
+                                drinkCategoryFilter: _drinkCategoryFilter,
+                                onDrinkCategoryChanged: (cat) => setState(() {
+                                  _drinkCategoryFilter = cat;
+                                }),
+                                activeRangeBanner: activeRangeBanner,
+                                onClearRangeBanner: () => setState(() {
+                                  _selectedCalendarDay = null;
+                                  _customDateRange = null;
+                                }),
                                 dayGroups: dayGroups,
                                 onResetFilter: () {
                                   setState(() {
                                     _selectedFilter = HistoryCategoryFilter.all;
+                                    _drinkCategoryFilter = 'all';
+                                    _searchController.clear();
+                                    _selectedCalendarDay = null;
+                                    _customDateRange = null;
                                   });
                                 },
                                 onDrinkTap: (log) => showQuickAddDrinkSheet(

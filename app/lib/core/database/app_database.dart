@@ -9,7 +9,7 @@ import 'package:sqflite/sqflite.dart';
 /// stores records offline and tracks `sync_status` for REST API sync.
 class AppDatabase {
   static const String _databaseName = 'alcohol_health_tracker.db';
-  static const int _databaseVersion = 6;
+  static const int _databaseVersion = 7;
 
   Database? _db;
 
@@ -55,6 +55,20 @@ class AppDatabase {
         if (oldVersion < 6) {
           await _createDrinkCatalogTables(db);
         }
+        if (oldVersion < 7) {
+          await db.execute(
+            'ALTER TABLE drink_logs ADD COLUMN cost_amount REAL',
+          );
+          await db.execute(
+            "ALTER TABLE user_goals ADD COLUMN currency_code TEXT NOT NULL DEFAULT 'JPY'",
+          );
+          await db.execute(
+            'ALTER TABLE user_goals ADD COLUMN avg_spend_per_drinking_day REAL',
+          );
+          await db.execute(
+            'ALTER TABLE user_goals ADD COLUMN monthly_savings_goal REAL',
+          );
+        }
       },
     );
 
@@ -72,6 +86,7 @@ class AppDatabase {
         unit_label TEXT NOT NULL DEFAULT 'serving',
         abv_percent REAL NOT NULL,
         pure_alcohol_g REAL NOT NULL,
+        cost_amount REAL,
         consumed_at TEXT NOT NULL,
         note TEXT,
         sync_status TEXT NOT NULL DEFAULT 'pending',
@@ -148,6 +163,9 @@ class AppDatabase {
         weekly_alcohol_free_days_target INTEGER NOT NULL DEFAULT 2,
         is_paused INTEGER NOT NULL DEFAULT 0,
         paused_at TEXT,
+        currency_code TEXT NOT NULL DEFAULT 'JPY',
+        avg_spend_per_drinking_day REAL,
+        monthly_savings_goal REAL,
         sync_status TEXT NOT NULL DEFAULT 'pending',
         updated_at TEXT NOT NULL
       )

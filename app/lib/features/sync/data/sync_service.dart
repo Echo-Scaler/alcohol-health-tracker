@@ -119,6 +119,7 @@ class SyncService {
         'quantity': local.quantity,
         'unit_label': local.unitLabel,
         'abv_percent': local.abvPercent,
+        'cost_amount': local.costAmount,
         'consumed_at': local.consumedAt.toUtc().toIso8601String(),
         'note': local.note,
       };
@@ -319,6 +320,7 @@ class SyncService {
       unitLabel: (json['unit_label'] as String?) ?? 'serving',
       abvPercent: (json['abv_percent'] as num).toDouble(),
       pureAlcoholGrams: (json['pure_alcohol_g'] as num).toDouble(),
+      costAmount: (json['cost_amount'] as num?)?.toDouble(),
       consumedAt: DateTime.parse(json['consumed_at'] as String).toUtc(),
       note: json['note'] as String?,
       syncStatus: 'synced',
@@ -383,6 +385,9 @@ class SyncService {
           'weekly_max_standard_drinks': local.weeklyMaxStandardDrinks,
           'weekly_alcohol_free_days_target': local.weeklyAlcoholFreeDaysTarget,
           'is_paused': local.isPaused,
+          'currency_code': local.currencyCode,
+          'avg_spend_per_drinking_day': local.avgSpendPerDrinkingDay,
+          'monthly_savings_goal': local.monthlySavingsGoal,
         },
       );
       final data = response.data?['data'];
@@ -472,6 +477,10 @@ class SyncService {
       pausedAt: json['paused_at'] is String
           ? DateTime.parse(json['paused_at'] as String).toUtc()
           : null,
+      currencyCode: (json['currency_code'] as String?) ?? 'JPY',
+      avgSpendPerDrinkingDay:
+          (json['avg_spend_per_drinking_day'] as num?)?.toDouble(),
+      monthlySavingsGoal: (json['monthly_savings_goal'] as num?)?.toDouble(),
       syncStatus: 'synced',
       updatedAt: json['updated_at'] is String
           ? DateTime.parse(json['updated_at'] as String).toUtc()

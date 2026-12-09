@@ -55,6 +55,13 @@ class GoalController extends Controller
                 'weekly_alcohol_free_days_target' => (int) $validated['weekly_alcohol_free_days_target'],
                 'is_paused' => $isPaused,
                 'paused_at' => $pausedAt,
+                'currency_code' => $validated['currency_code'] ?? ($existing?->currency_code ?? 'JPY'),
+                'avg_spend_per_drinking_day' => array_key_exists('avg_spend_per_drinking_day', $validated)
+                    ? ($validated['avg_spend_per_drinking_day'] !== null ? round((float) $validated['avg_spend_per_drinking_day'], 2) : null)
+                    : $existing?->avg_spend_per_drinking_day,
+                'monthly_savings_goal' => array_key_exists('monthly_savings_goal', $validated)
+                    ? ($validated['monthly_savings_goal'] !== null ? round((float) $validated['monthly_savings_goal'], 2) : null)
+                    : $existing?->monthly_savings_goal,
             ],
         );
 

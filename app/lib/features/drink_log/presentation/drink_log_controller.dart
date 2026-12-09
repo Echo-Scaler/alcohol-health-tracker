@@ -15,6 +15,7 @@ class DrinkLogController extends AsyncNotifier<List<DrinkLog>> {
     required double abvPercent,
     int quantity = 1,
     String unitLabel = 'serving',
+    double? costAmount,
     DateTime? consumedAt,
     String? note,
   }) async {
@@ -26,6 +27,7 @@ class DrinkLogController extends AsyncNotifier<List<DrinkLog>> {
       quantity: quantity,
       unitLabel: unitLabel,
       abvPercent: abvPercent,
+      costAmount: costAmount,
       consumedAt: consumedAt,
       note: note,
     );
@@ -41,6 +43,7 @@ class DrinkLogController extends AsyncNotifier<List<DrinkLog>> {
       int quantity,
       String unitLabel,
       double abvPercent,
+      double? costAmount,
       String? note,
     })> items,
   ) async {
@@ -56,6 +59,7 @@ class DrinkLogController extends AsyncNotifier<List<DrinkLog>> {
           quantity: item.quantity,
           unitLabel: item.unitLabel,
           abvPercent: item.abvPercent,
+          costAmount: item.costAmount,
           consumedAt: nowUtc,
           note: item.note,
         ),
@@ -73,6 +77,8 @@ class DrinkLogController extends AsyncNotifier<List<DrinkLog>> {
     required double abvPercent,
     int? quantity,
     String? unitLabel,
+    double? costAmount,
+    bool clearCostAmount = false,
     DateTime? consumedAt,
     String? note,
   }) async {
@@ -85,6 +91,8 @@ class DrinkLogController extends AsyncNotifier<List<DrinkLog>> {
       quantity: quantity,
       unitLabel: unitLabel,
       abvPercent: abvPercent,
+      costAmount: costAmount,
+      clearCostAmount: clearCostAmount,
       consumedAt: consumedAt,
       note: note,
     );

@@ -16,6 +16,9 @@ class GoalRepository {
     required bool isPaused,
     DateTime? existingPausedAt,
     bool wasPaused = false,
+    String currencyCode = 'JPY',
+    double? avgSpendPerDrinkingDay,
+    double? monthlySavingsGoal,
   }) async {
     final nowUtc = DateTime.now().toUtc();
     DateTime? pausedAt = existingPausedAt;
@@ -31,6 +34,9 @@ class GoalRepository {
       weeklyAlcoholFreeDaysTarget: weeklyAlcoholFreeDaysTarget.clamp(0, 7),
       isPaused: isPaused,
       pausedAt: pausedAt,
+      currencyCode: currencyCode,
+      avgSpendPerDrinkingDay: avgSpendPerDrinkingDay,
+      monthlySavingsGoal: monthlySavingsGoal,
       syncStatus: 'pending',
       updatedAt: nowUtc,
     );

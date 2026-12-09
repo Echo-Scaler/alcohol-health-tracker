@@ -15,6 +15,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'weekly_alcohol_free_days_target',
     'is_paused',
     'paused_at',
+    'currency_code',
+    'avg_spend_per_drinking_day',
+    'monthly_savings_goal',
 ])]
 class UserGoal extends Model
 {
@@ -30,6 +33,8 @@ class UserGoal extends Model
             'weekly_alcohol_free_days_target' => 'integer',
             'is_paused' => 'boolean',
             'paused_at' => 'datetime',
+            'avg_spend_per_drinking_day' => 'float',
+            'monthly_savings_goal' => 'float',
         ];
     }
 

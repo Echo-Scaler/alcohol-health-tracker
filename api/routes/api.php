@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\DataExportController;
 use App\Http\Controllers\Api\V1\DrinkLogController;
 use App\Http\Controllers\Api\V1\HeartRateRecordController;
 use App\Http\Controllers\Api\V1\SleepRecordController;
@@ -20,10 +21,12 @@ Route::prefix('v1')->group(function (): void {
             Route::get('/me', [AuthController::class, 'me']);
             Route::patch('/preferences', [AuthController::class, 'updatePreferences']);
             Route::post('/logout', [AuthController::class, 'logout']);
+            Route::delete('/account', [AuthController::class, 'deleteAccount']);
         });
     });
 
     Route::middleware('auth:sanctum')->group(function (): void {
+        Route::get('/export', [DataExportController::class, 'show']);
         Route::apiResource('drink-logs', DrinkLogController::class);
         Route::apiResource('sleep-records', SleepRecordController::class);
         Route::apiResource('heart-rate-records', HeartRateRecordController::class);

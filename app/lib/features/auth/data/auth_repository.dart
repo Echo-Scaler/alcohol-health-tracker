@@ -124,6 +124,22 @@ class AuthRepository {
     }
   }
 
+  Future<void> deleteAccount({
+    required String currentPassword,
+  }) async {
+    try {
+      await dio.delete<Map<String, dynamic>>(
+        '/auth/account',
+        data: {
+          'current_password': currentPassword,
+        },
+      );
+      await tokenStorage.deleteToken();
+    } on DioException catch (error) {
+      throw ApiException.fromDioException(error);
+    }
+  }
+
   /// Revokes the active device token on the server and always clears local
   /// secure storage so the device is signed out cleanly.
   Future<void> logout() async {

@@ -2,6 +2,8 @@ import 'package:alcohol_health_app/core/config/health_constants.dart';
 import 'package:alcohol_health_app/core/theme/app_theme.dart';
 import 'package:alcohol_health_app/core/theme/theme_mode_controller.dart';
 import 'package:alcohol_health_app/features/auth/presentation/auth_controller.dart';
+import 'package:alcohol_health_app/features/profile/presentation/widgets/data_export_sheet.dart';
+import 'package:alcohol_health_app/features/profile/presentation/widgets/delete_account_dialog.dart';
 import 'package:alcohol_health_app/features/sync/domain/sync_state.dart';
 import 'package:alcohol_health_app/features/sync/presentation/sync_controller.dart';
 import 'package:alcohol_health_app/features/sync/presentation/widgets/sync_status_pill.dart';
@@ -580,6 +582,55 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                   ? 'Syncing...'
                                   : 'Sync Now',
                             ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Card(
+                    key: const Key('profile_privacy_card'),
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            'Data & Privacy',
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
+                          Text(
+                            'Export your tracking history anytime or permanently remove your account and health data.',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          OutlinedButton.icon(
+                            key: const Key('profile_export_data_button'),
+                            onPressed: () => showDataExportSheet(context),
+                            icon: const Icon(Icons.download_outlined, size: 18),
+                            label: const Text('Export My Data (JSON / CSV)'),
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                          OutlinedButton.icon(
+                            key: const Key('profile_delete_account_button'),
+                            onPressed: () => showDeleteAccountDialog(context),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: theme.colorScheme.error,
+                              side: BorderSide(
+                                color: theme.colorScheme.error
+                                    .withValues(alpha: 0.4),
+                              ),
+                            ),
+                            icon: const Icon(
+                              Icons.delete_forever_outlined,
+                              size: 18,
+                            ),
+                            label: const Text('Delete Account'),
                           ),
                         ],
                       ),

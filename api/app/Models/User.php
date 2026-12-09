@@ -16,7 +16,19 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\HasApiTokens;
 
-#[Fillable(['name', 'email', 'password', 'timezone', 'standard_drink_g', 'age', 'avatar_path'])]
+#[Fillable([
+    'name',
+    'email',
+    'password',
+    'timezone',
+    'locale',
+    'privacy_consent_version',
+    'privacy_consent_accepted_at',
+    'analytics_opt_in',
+    'standard_drink_g',
+    'age',
+    'avatar_path',
+])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -35,6 +47,8 @@ class User extends Authenticatable
             'password' => 'hashed',
             'standard_drink_g' => 'float',
             'age' => 'integer',
+            'privacy_consent_accepted_at' => 'datetime',
+            'analytics_opt_in' => 'boolean',
         ];
     }
 
@@ -68,6 +82,14 @@ class User extends Authenticatable
     public function goal(): HasOne
     {
         return $this->hasOne(UserGoal::class);
+    }
+
+    /**
+     * @return HasOne<UserReminderSetting, $this>
+     */
+    public function reminderSetting(): HasOne
+    {
+        return $this->hasOne(UserReminderSetting::class);
     }
 
     /**

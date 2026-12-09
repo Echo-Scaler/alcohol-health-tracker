@@ -11,6 +11,7 @@ use App\Http\Resources\V1\DrinkLogResource;
 use App\Http\Resources\V1\HeartRateRecordResource;
 use App\Http\Resources\V1\SleepRecordResource;
 use App\Http\Resources\V1\UserGoalResource;
+use App\Http\Resources\V1\UserReminderSettingResource;
 use App\Http\Resources\V1\UserResource;
 use App\Models\DailyCheckIn;
 use App\Models\DrinkCatalogItem;
@@ -18,6 +19,7 @@ use App\Models\DrinkLog;
 use App\Models\HeartRateRecord;
 use App\Models\SleepRecord;
 use App\Models\User;
+use App\Models\UserReminderSetting;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -50,6 +52,9 @@ class DataExportController extends Controller
             ->get();
 
         $goal = $user->goal;
+        $reminderSetting = UserReminderSetting::query()
+            ->where('user_id', $user->id)
+            ->first();
 
         $favoriteIds = DB::table('user_favorite_drinks')
             ->where('user_id', $user->id)
@@ -75,6 +80,12 @@ class DataExportController extends Controller
             'daily_check_ins' => DailyCheckInResource::collection($dailyCheckIns),
             'custom_drinks' => $customDrinks,
             'favorite_drink_ids' => $favoriteIds,
+            'reminders' => $reminderSetting !== null ? new UserReminderSettingResource($reminderSetting) : null,
+            'privacy_consent' => [
+                'version' => $user->privacy_consent_version,
+                'accepted_at' => $user->privacy_consent_accepted_at?->toIso8601String(),
+                'analytics_opt_in' => (bool) $user->analytics_opt_in,
+            ],
         ]);
     }
 }

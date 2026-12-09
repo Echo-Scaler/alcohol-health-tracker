@@ -1,0 +1,357 @@
+import 'package:alcohol_health_app/core/network/api_exception.dart';
+import 'package:alcohol_health_app/core/network/dio_client.dart';
+import 'package:alcohol_health_app/features/drink_log/data/drink_log_local_store.dart';
+import 'package:alcohol_health_app/features/drink_log/domain/drink_log.dart';
+import 'package:alcohol_health_app/features/heart_rate/data/heart_rate_local_store.dart';
+import 'package:alcohol_health_app/features/heart_rate/domain/heart_rate_record.dart';
+import 'package:alcohol_health_app/features/sleep/data/sleep_local_store.dart';
+import 'package:alcohol_health_app/features/sleep/domain/sleep_record.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+class SyncOutcome {
+  const SyncOutcome({
+    required this.isOffline,
+    required this.pendingRemaining,
+    required this.syncedAt,
+  });
+
+  final bool isOffline;
+  final int pendingRemaining;
+  final DateTime syncedAt;
+}
+
+/// Offline-first Push/Pull sync engine between local SQLite and Laravel REST API.
+///
+/// Uses client-generated UUIDs for idempotency, persists authoritative server
+/// calculations (`pure_alcohol_g`, `duration_minutes`), and resolves conflicts
+/// using Last-Write-Wins (LWW) on UTC `updated_at`.
+class SyncService {
+  SyncService({
+    required this.dio,
+    required this.drinkLogStore,
+    required this.sleepStore,
+    required this.heartRateStore,
+  });
+
+  final Dio dio;
+  final DrinkLogLocalStore drinkLogStore;
+  final SleepLocalStore sleepStore;
+  final HeartRateLocalStore heartRateStore;
+
+  Future<int> countPending() async {
+    final results = await Future.wait([
+      drinkLogStore.fetchPendingLogs(),
+      sleepStore.fetchPendingRecords(),
+      heartRateStore.fetchPendingRecords(),
+    ]);
+    return results[0].length + results[1].length + results[2].length;
+  }
+
+  Future<SyncOutcome> syncAll() async {
+    try {
+      await _syncDrinkLogs();
+      await _syncSleepRecords();
+      await _syncHeartRateRecords();
+
+      final remaining = await countPending();
+      return SyncOutcome(
+        isOffline: false,
+        pendingRemaining: remaining,
+        syncedAt: DateTime.now().toUtc(),
+      );
+    } on DioException catch (error) {
+      if (_isNetworkUnavailable(error)) {
+        final remaining = await countPending();
+        return SyncOutcome(
+          isOffline: true,
+          pendingRemaining: remaining,
+          syncedAt: DateTime.now().toUtc(),
+        );
+      }
+      throw ApiException.fromDioException(error);
+    }
+  }
+
+  bool _isNetworkUnavailable(DioException error) {
+    return error.type == DioExceptionType.connectionError ||
+        error.type == DioExceptionType.connectionTimeout ||
+        error.type == DioExceptionType.receiveTimeout ||
+        error.type == DioExceptionType.sendTimeout;
+  }
+
+  Future<void> _syncDrinkLogs() async {
+    final pending = await drinkLogStore.fetchPendingLogs();
+
+    for (final local in pending) {
+      if (local.isDeleted) {
+        await _pushDelete('/drink-logs/${local.id}');
+        await drinkLogStore.upsertLog(local.copyWith(syncStatus: 'synced'));
+        continue;
+      }
+
+      final payload = {
+        'id': local.id,
+        'drink_name': local.drinkName,
+        'category': local.category,
+        'volume_ml': local.volumeMl,
+        'abv_percent': local.abvPercent,
+        'consumed_at': local.consumedAt.toUtc().toIso8601String(),
+        'note': local.note,
+      };
+
+      final remoteJson = await _pushUpsert(
+        collectionPath: '/drink-logs',
+        itemPath: '/drink-logs/${local.id}',
+        payload: payload,
+      );
+      if (remoteJson != null) {
+        await drinkLogStore.upsertLog(_drinkLogFromRemote(remoteJson));
+      }
+    }
+
+    final response = await dio.get<Map<String, dynamic>>(
+      '/drink-logs',
+      queryParameters: const {'include_deleted': 1, 'per_page': 100},
+    );
+    final items = response.data?['data'];
+    if (items is List) {
+      for (final raw in items) {
+        if (raw is! Map<String, dynamic>) continue;
+        final remote = _drinkLogFromRemote(raw);
+        final local = await drinkLogStore.findById(remote.id);
+        if (_shouldAcceptRemote(
+          localSyncStatus: local?.syncStatus,
+          localUpdatedAt: local?.updatedAt,
+          remoteUpdatedAt: remote.updatedAt,
+        )) {
+          await drinkLogStore.upsertLog(remote);
+        }
+      }
+    }
+  }
+
+  Future<void> _syncSleepRecords() async {
+    final pending = await sleepStore.fetchPendingRecords();
+
+    for (final local in pending) {
+      if (local.isDeleted) {
+        await _pushDelete('/sleep-records/${local.id}');
+        await sleepStore.upsertRecord(local.copyWith(syncStatus: 'synced'));
+        continue;
+      }
+
+      final payload = {
+        'id': local.id,
+        'sleep_start_at': local.sleepStartAt.toUtc().toIso8601String(),
+        'sleep_end_at': local.sleepEndAt.toUtc().toIso8601String(),
+        'quality_rating': local.qualityRating,
+        'note': local.note,
+      };
+
+      final remoteJson = await _pushUpsert(
+        collectionPath: '/sleep-records',
+        itemPath: '/sleep-records/${local.id}',
+        payload: payload,
+      );
+      if (remoteJson != null) {
+        await sleepStore.upsertRecord(_sleepRecordFromRemote(remoteJson));
+      }
+    }
+
+    final response = await dio.get<Map<String, dynamic>>(
+      '/sleep-records',
+      queryParameters: const {'include_deleted': 1, 'per_page': 100},
+    );
+    final items = response.data?['data'];
+    if (items is List) {
+      for (final raw in items) {
+        if (raw is! Map<String, dynamic>) continue;
+        final remote = _sleepRecordFromRemote(raw);
+        final local = await sleepStore.findById(remote.id);
+        if (_shouldAcceptRemote(
+          localSyncStatus: local?.syncStatus,
+          localUpdatedAt: local?.updatedAt,
+          remoteUpdatedAt: remote.updatedAt,
+        )) {
+          await sleepStore.upsertRecord(remote);
+        }
+      }
+    }
+  }
+
+  Future<void> _syncHeartRateRecords() async {
+    final pending = await heartRateStore.fetchPendingRecords();
+
+    for (final local in pending) {
+      if (local.isDeleted) {
+        await _pushDelete('/heart-rate-records/${local.id}');
+        await heartRateStore.upsertRecord(local.copyWith(syncStatus: 'synced'));
+        continue;
+      }
+
+      final payload = {
+        'id': local.id,
+        'bpm': local.bpm,
+        'context': local.context,
+        'measured_at': local.measuredAt.toUtc().toIso8601String(),
+        'note': local.note,
+      };
+
+      final remoteJson = await _pushUpsert(
+        collectionPath: '/heart-rate-records',
+        itemPath: '/heart-rate-records/${local.id}',
+        payload: payload,
+      );
+      if (remoteJson != null) {
+        await heartRateStore.upsertRecord(
+          _heartRateRecordFromRemote(remoteJson),
+        );
+      }
+    }
+
+    final response = await dio.get<Map<String, dynamic>>(
+      '/heart-rate-records',
+      queryParameters: const {'include_deleted': 1, 'per_page': 100},
+    );
+    final items = response.data?['data'];
+    if (items is List) {
+      for (final raw in items) {
+        if (raw is! Map<String, dynamic>) continue;
+        final remote = _heartRateRecordFromRemote(raw);
+        final local = await heartRateStore.findById(remote.id);
+        if (_shouldAcceptRemote(
+          localSyncStatus: local?.syncStatus,
+          localUpdatedAt: local?.updatedAt,
+          remoteUpdatedAt: remote.updatedAt,
+        )) {
+          await heartRateStore.upsertRecord(remote);
+        }
+      }
+    }
+  }
+
+  Future<Map<String, dynamic>?> _pushUpsert({
+    required String collectionPath,
+    required String itemPath,
+    required Map<String, Object?> payload,
+  }) async {
+    try {
+      final response = await dio.post<Map<String, dynamic>>(
+        collectionPath,
+        data: payload,
+      );
+      final data = response.data?['data'];
+      return data is Map<String, dynamic> ? data : null;
+    } on DioException catch (error) {
+      if (error.response?.statusCode == 422) {
+        final updatePayload = Map<String, Object?>.from(payload)..remove('id');
+        final putResponse = await dio.put<Map<String, dynamic>>(
+          itemPath,
+          data: updatePayload,
+        );
+        final data = putResponse.data?['data'];
+        return data is Map<String, dynamic> ? data : null;
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> _pushDelete(String itemPath) async {
+    try {
+      await dio.delete<void>(itemPath);
+    } on DioException catch (error) {
+      if (error.response?.statusCode == 404) {
+        return;
+      }
+      rethrow;
+    }
+  }
+
+  /// Last-Write-Wins (LWW) conflict rule:
+  /// Accept remote record if missing locally, already synced locally, or
+  /// remote `updated_at` is newer than or equal to local `updated_at`.
+  bool _shouldAcceptRemote({
+    required String? localSyncStatus,
+    required DateTime? localUpdatedAt,
+    required DateTime remoteUpdatedAt,
+  }) {
+    if (localSyncStatus == null || localUpdatedAt == null) {
+      return true;
+    }
+    if (localSyncStatus != 'pending') {
+      return true;
+    }
+    return !remoteUpdatedAt.isBefore(localUpdatedAt);
+  }
+
+  DrinkLog _drinkLogFromRemote(Map<String, dynamic> json) {
+    final nowUtc = DateTime.now().toUtc();
+    return DrinkLog(
+      id: json['id'] as String,
+      drinkName: json['drink_name'] as String,
+      category: (json['category'] as String?) ?? 'other',
+      volumeMl: (json['volume_ml'] as num).toInt(),
+      abvPercent: (json['abv_percent'] as num).toDouble(),
+      pureAlcoholGrams: (json['pure_alcohol_g'] as num).toDouble(),
+      consumedAt: DateTime.parse(json['consumed_at'] as String).toUtc(),
+      note: json['note'] as String?,
+      syncStatus: 'synced',
+      isDeleted: json['deleted_at'] != null,
+      createdAt: json['created_at'] is String
+          ? DateTime.parse(json['created_at'] as String).toUtc()
+          : nowUtc,
+      updatedAt: json['updated_at'] is String
+          ? DateTime.parse(json['updated_at'] as String).toUtc()
+          : nowUtc,
+    );
+  }
+
+  SleepRecord _sleepRecordFromRemote(Map<String, dynamic> json) {
+    final nowUtc = DateTime.now().toUtc();
+    return SleepRecord(
+      id: json['id'] as String,
+      sleepStartAt: DateTime.parse(json['sleep_start_at'] as String).toUtc(),
+      sleepEndAt: DateTime.parse(json['sleep_end_at'] as String).toUtc(),
+      durationMinutes: (json['duration_minutes'] as num).toInt(),
+      qualityRating: (json['quality_rating'] as num?)?.toInt(),
+      note: json['note'] as String?,
+      syncStatus: 'synced',
+      isDeleted: json['deleted_at'] != null,
+      createdAt: json['created_at'] is String
+          ? DateTime.parse(json['created_at'] as String).toUtc()
+          : nowUtc,
+      updatedAt: json['updated_at'] is String
+          ? DateTime.parse(json['updated_at'] as String).toUtc()
+          : nowUtc,
+    );
+  }
+
+  HeartRateRecord _heartRateRecordFromRemote(Map<String, dynamic> json) {
+    final nowUtc = DateTime.now().toUtc();
+    return HeartRateRecord(
+      id: json['id'] as String,
+      bpm: (json['bpm'] as num).toInt(),
+      context: (json['context'] as String?) ?? 'resting',
+      measuredAt: DateTime.parse(json['measured_at'] as String).toUtc(),
+      note: json['note'] as String?,
+      syncStatus: 'synced',
+      isDeleted: json['deleted_at'] != null,
+      createdAt: json['created_at'] is String
+          ? DateTime.parse(json['created_at'] as String).toUtc()
+          : nowUtc,
+      updatedAt: json['updated_at'] is String
+          ? DateTime.parse(json['updated_at'] as String).toUtc()
+          : nowUtc,
+    );
+  }
+}
+
+final syncServiceProvider = Provider<SyncService>((ref) {
+  return SyncService(
+    dio: ref.watch(dioProvider),
+    drinkLogStore: ref.watch(drinkLogLocalStoreProvider),
+    sleepStore: ref.watch(sleepLocalStoreProvider),
+    heartRateStore: ref.watch(heartRateLocalStoreProvider),
+  );
+});

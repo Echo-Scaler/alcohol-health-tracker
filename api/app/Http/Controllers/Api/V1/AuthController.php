@@ -17,6 +17,7 @@ use App\Models\HeartRateRecord;
 use App\Models\SleepRecord;
 use App\Models\User;
 use App\Models\UserGoal;
+use App\Models\UserReminderSetting;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -95,6 +96,9 @@ class AuthController extends Controller
         if (array_key_exists('timezone', $validated)) {
             $updates['timezone'] = $validated['timezone'];
         }
+        if (array_key_exists('locale', $validated)) {
+            $updates['locale'] = $validated['locale'];
+        }
         if (array_key_exists('standard_drink_g', $validated)) {
             $updates['standard_drink_g'] = $validated['standard_drink_g'] !== null
                 ? round((float) $validated['standard_drink_g'], 2)
@@ -153,6 +157,7 @@ class AuthController extends Controller
             DB::table('user_favorite_drinks')->where('user_id', $user->id)->delete();
             DrinkCatalogItem::withTrashed()->where('user_id', $user->id)->forceDelete();
             UserGoal::where('user_id', $user->id)->delete();
+            UserReminderSetting::where('user_id', $user->id)->delete();
             $user->tokens()->delete();
             $user->delete();
         });

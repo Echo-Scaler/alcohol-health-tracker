@@ -1,5 +1,9 @@
 import 'package:alcohol_health_app/core/theme/app_theme.dart';
 import 'package:alcohol_health_app/core/utils/alcohol_calculator.dart';
+import 'package:alcohol_health_app/features/drink_catalog/domain/drink_catalog_item.dart';
+import 'package:alcohol_health_app/features/drink_catalog/presentation/drink_catalog_controller.dart';
+import 'package:alcohol_health_app/features/drink_catalog/presentation/widgets/barcode_scanner_sheet.dart';
+import 'package:alcohol_health_app/features/drink_catalog/presentation/widgets/drink_database_sheet.dart';
 import 'package:alcohol_health_app/features/drink_log/domain/drink_log.dart';
 import 'package:alcohol_health_app/features/drink_log/presentation/drink_log_controller.dart';
 import 'package:flutter/material.dart';
@@ -14,6 +18,7 @@ class _BasketDraftItem {
     required this.quantity,
     required this.unitLabel,
     required this.abvPercent,
+    this.costAmount,
     this.note,
   });
 
@@ -23,6 +28,7 @@ class _BasketDraftItem {
   final int quantity;
   final String unitLabel;
   final double abvPercent;
+  final double? costAmount;
   final String? note;
 
   double get pureAlcoholGrams => AlcoholCalculator.calculatePureAlcoholGrams(
@@ -39,6 +45,7 @@ class _BasketDraftItem {
       quantity: quantity ?? this.quantity,
       unitLabel: unitLabel,
       abvPercent: abvPercent,
+      costAmount: costAmount,
       note: note,
     );
   }
@@ -80,6 +87,7 @@ class _QuickAddDrinkSheetState extends ConsumerState<QuickAddDrinkSheet> {
   late final TextEditingController _nameController;
   late final TextEditingController _volumeController;
   late final TextEditingController _abvController;
+  late final TextEditingController _costController;
   late final TextEditingController _noteController;
 
   late String _selectedCategory;
@@ -104,6 +112,15 @@ class _QuickAddDrinkSheetState extends ConsumerState<QuickAddDrinkSheet> {
     _abvController = TextEditingController(
       text: existing != null ? existing.abvPercent.toStringAsFixed(1) : '',
     );
+    _costController = TextEditingController(
+      text: existing?.costAmount != null
+          ? existing!.costAmount!.toStringAsFixed(
+              existing.costAmount! == existing.costAmount!.roundToDouble()
+                  ? 0
+                  : 2,
+            )
+          : '',
+    );
     _noteController = TextEditingController(text: existing?.note ?? '');
     _selectedCategory = existing?.category ?? 'beer';
     _selectedUnitLabel = existing?.unitLabel ?? 'bottle';
@@ -115,6 +132,7 @@ class _QuickAddDrinkSheetState extends ConsumerState<QuickAddDrinkSheet> {
     _nameController.dispose();
     _volumeController.dispose();
     _abvController.dispose();
+    _costController.dispose();
     _noteController.dispose();
     super.dispose();
   }
@@ -164,6 +182,33 @@ class _QuickAddDrinkSheetState extends ConsumerState<QuickAddDrinkSheet> {
     });
   }
 
+  void _applyCatalogSelection(DrinkSelectionResult result) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _selectedPresetId = null;
+      _nameController.text = result.drinkName;
+      _selectedCategory = result.category;
+      _selectedUnitLabel = result.unitLabel;
+      _volumeController.text = result.volumeMl.toString();
+      _abvController.text = result.abvPercent.toStringAsFixed(1);
+      _submitError = null;
+    });
+  }
+
+  Future<void> _openDrinkDatabase() async {
+    final result = await showDrinkDatabaseSheet(context);
+    if (result != null && mounted) {
+      _applyCatalogSelection(result);
+    }
+  }
+
+  Future<void> _openBarcodeScanner() async {
+    final result = await showBarcodeScannerSheet(context);
+    if (result != null && mounted) {
+      _applyCatalogSelection(result);
+    }
+  }
+
   void _addCurrentToBasket() {
     final form = _formKey.currentState;
     if (form == null || !form.validate()) {
@@ -171,6 +216,7 @@ class _QuickAddDrinkSheetState extends ConsumerState<QuickAddDrinkSheet> {
     }
     final volume = int.parse(_volumeController.text.trim());
     final abv = double.parse(_abvController.text.trim());
+    final cost = double.tryParse(_costController.text.trim());
     final note = _noteController.text.trim();
 
     HapticFeedback.selectionClick();
@@ -183,6 +229,7 @@ class _QuickAddDrinkSheetState extends ConsumerState<QuickAddDrinkSheet> {
           quantity: _quantity,
           unitLabel: _selectedUnitLabel,
           abvPercent: abv,
+          costAmount: cost,
           note: note.isEmpty ? null : note,
         ),
       );
@@ -190,6 +237,7 @@ class _QuickAddDrinkSheetState extends ConsumerState<QuickAddDrinkSheet> {
       _nameController.clear();
       _volumeController.clear();
       _abvController.clear();
+      _costController.clear();
       _noteController.clear();
       _quantity = 1;
       _submitError = null;
@@ -218,6 +266,7 @@ class _QuickAddDrinkSheetState extends ConsumerState<QuickAddDrinkSheet> {
       final existing = widget.existingLog;
 
       if (existing != null) {
+        final parsedCost = double.tryParse(_costController.text.trim());
         await controller.updateDrink(
           existing: existing,
           drinkName: _nameController.text.trim(),
@@ -226,9 +275,12 @@ class _QuickAddDrinkSheetState extends ConsumerState<QuickAddDrinkSheet> {
           quantity: _quantity,
           unitLabel: _selectedUnitLabel,
           abvPercent: double.parse(_abvController.text.trim()),
+          costAmount: parsedCost,
+          clearCostAmount: _costController.text.trim().isEmpty,
           note: _noteController.text,
         );
       } else if (_basket.isNotEmpty) {
+        final parsedCost = double.tryParse(_costController.text.trim());
         final itemsToSave = [
           ..._basket,
           if (hasCurrentInput)
@@ -239,6 +291,7 @@ class _QuickAddDrinkSheetState extends ConsumerState<QuickAddDrinkSheet> {
               quantity: _quantity,
               unitLabel: _selectedUnitLabel,
               abvPercent: double.parse(_abvController.text.trim()),
+              costAmount: parsedCost,
               note: _noteController.text.trim().isEmpty
                   ? null
                   : _noteController.text.trim(),
@@ -255,6 +308,7 @@ class _QuickAddDrinkSheetState extends ConsumerState<QuickAddDrinkSheet> {
                   quantity: item.quantity,
                   unitLabel: item.unitLabel,
                   abvPercent: item.abvPercent,
+                  costAmount: item.costAmount,
                   note: item.note,
                 ),
               )
@@ -268,6 +322,7 @@ class _QuickAddDrinkSheetState extends ConsumerState<QuickAddDrinkSheet> {
           quantity: _quantity,
           unitLabel: _selectedUnitLabel,
           abvPercent: double.parse(_abvController.text.trim()),
+          costAmount: double.tryParse(_costController.text.trim()),
           note: _noteController.text,
         );
       }
@@ -474,6 +529,37 @@ class _QuickAddDrinkSheetState extends ConsumerState<QuickAddDrinkSheet> {
               ],
               if (!_isEditing) ...[
                 const SizedBox(height: AppSpacing.md),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        key: const Key('open_drink_database_button'),
+                        onPressed: _isSaving ? null : _openDrinkDatabase,
+                        icon: const Icon(Icons.menu_book_rounded, size: 18),
+                        label: const Text(
+                          'Database',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        key: const Key('open_barcode_scanner_button'),
+                        onPressed: _isSaving ? null : _openBarcodeScanner,
+                        icon: const Icon(Icons.qr_code_scanner_rounded, size: 18),
+                        label: const Text(
+                          'Scan Bottle',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                ..._buildFavoritesSection(theme),
+                const SizedBox(height: AppSpacing.md),
                 Text(
                   'Quick Presets',
                   style: theme.textTheme.labelMedium?.copyWith(
@@ -626,6 +712,32 @@ class _QuickAddDrinkSheetState extends ConsumerState<QuickAddDrinkSheet> {
               ),
               const SizedBox(height: AppSpacing.md),
               TextFormField(
+                key: const Key('drink_cost_field'),
+                controller: _costController,
+                enabled: !_isSaving,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                textInputAction: TextInputAction.next,
+                decoration: const InputDecoration(
+                  labelText: 'Cost (optional)',
+                  hintText: 'e.g. 500',
+                  prefixIcon: Icon(Icons.payments_outlined),
+                ),
+                validator: (value) {
+                  final raw = value?.trim() ?? '';
+                  if (raw.isEmpty) {
+                    return null;
+                  }
+                  final parsed = double.tryParse(raw);
+                  if (parsed == null || parsed < 0 || parsed > 10000000) {
+                    return 'Enter a valid cost (>= 0).';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: AppSpacing.md),
+              TextFormField(
                 key: const Key('drink_note_field'),
                 controller: _noteController,
                 enabled: !_isSaving,
@@ -691,5 +803,58 @@ class _QuickAddDrinkSheetState extends ConsumerState<QuickAddDrinkSheet> {
         ),
       ),
     );
+  }
+
+  List<Widget> _buildFavoritesSection(ThemeData theme) {
+    final catalogItems =
+        ref.watch(drinkCatalogControllerProvider).asData?.value ??
+            const <DrinkCatalogItem>[];
+    final favorites = catalogItems.where((item) => item.isFavorite).toList();
+    if (favorites.isEmpty) {
+      return const [];
+    }
+
+    return [
+      const SizedBox(height: AppSpacing.md),
+      Text(
+        'Favorite Drinks',
+        key: const Key('quick_add_favorites_header'),
+        style: theme.textTheme.labelMedium?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      const SizedBox(height: AppSpacing.xs),
+      Wrap(
+        spacing: AppSpacing.sm,
+        runSpacing: AppSpacing.xs,
+        children: favorites.take(6).map((item) {
+          return ActionChip(
+            key: Key('favorite_chip_${item.id}'),
+            avatar: const Icon(
+              Icons.favorite_rounded,
+              size: 16,
+              color: AppColors.heartRateRose,
+            ),
+            label: Text(
+              '${item.name} · ${item.defaultVolumeMl}ml',
+            ),
+            onPressed: _isSaving
+                ? null
+                : () => _applyCatalogSelection(
+                      DrinkSelectionResult(
+                        drinkName: item.name,
+                        brand: item.brand,
+                        category: item.category,
+                        volumeMl: item.defaultVolumeMl,
+                        unitLabel: item.defaultUnitLabel,
+                        abvPercent: item.abvPercent,
+                        barcode: item.barcode,
+                      ),
+                    ),
+          );
+        }).toList(),
+      ),
+    ];
   }
 }

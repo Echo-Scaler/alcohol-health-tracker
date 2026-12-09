@@ -8,13 +8,27 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\HasApiTokens;
 
-#[Fillable(['name', 'email', 'password', 'timezone', 'standard_drink_g', 'age', 'avatar_path'])]
+#[Fillable([
+    'name',
+    'email',
+    'password',
+    'timezone',
+    'locale',
+    'privacy_consent_version',
+    'privacy_consent_accepted_at',
+    'analytics_opt_in',
+    'standard_drink_g',
+    'age',
+    'avatar_path',
+])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -33,6 +47,8 @@ class User extends Authenticatable
             'password' => 'hashed',
             'standard_drink_g' => 'float',
             'age' => 'integer',
+            'privacy_consent_accepted_at' => 'datetime',
+            'analytics_opt_in' => 'boolean',
         ];
     }
 
@@ -58,6 +74,47 @@ class User extends Authenticatable
     public function heartRateRecords(): HasMany
     {
         return $this->hasMany(HeartRateRecord::class);
+    }
+
+    /**
+     * @return HasOne<UserGoal, $this>
+     */
+    public function goal(): HasOne
+    {
+        return $this->hasOne(UserGoal::class);
+    }
+
+    /**
+     * @return HasOne<UserReminderSetting, $this>
+     */
+    public function reminderSetting(): HasOne
+    {
+        return $this->hasOne(UserReminderSetting::class);
+    }
+
+    /**
+     * @return HasMany<DailyCheckIn, $this>
+     */
+    public function dailyCheckIns(): HasMany
+    {
+        return $this->hasMany(DailyCheckIn::class);
+    }
+
+    /**
+     * @return HasMany<DrinkCatalogItem, $this>
+     */
+    public function customDrinkCatalogItems(): HasMany
+    {
+        return $this->hasMany(DrinkCatalogItem::class);
+    }
+
+    /**
+     * @return BelongsToMany<DrinkCatalogItem, $this>
+     */
+    public function favoriteDrinks(): BelongsToMany
+    {
+        return $this->belongsToMany(DrinkCatalogItem::class, 'user_favorite_drinks', 'user_id', 'drink_catalog_item_id')
+            ->withTimestamps();
     }
 
     /**

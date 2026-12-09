@@ -2,9 +2,11 @@ abstract final class DrinkCategories {
   static const List<String> all = [
     'beer',
     'wine',
-    'spirits',
-    'cocktail',
+    'whisky',
     'sake',
+    'shochu',
+    'cocktail',
+    'spirits',
     'other',
   ];
 
@@ -14,12 +16,16 @@ abstract final class DrinkCategories {
         return 'Beer';
       case 'wine':
         return 'Wine';
-      case 'spirits':
-        return 'Spirits';
-      case 'cocktail':
-        return 'Cocktail';
+      case 'whisky':
+        return 'Whisky';
       case 'sake':
         return 'Sake';
+      case 'shochu':
+        return 'Shochu';
+      case 'cocktail':
+        return 'Cocktail';
+      case 'spirits':
+        return 'Spirits';
       default:
         return 'Other';
     }
@@ -137,6 +143,7 @@ class DrinkLog {
     required this.updatedAt,
     this.quantity = 1,
     this.unitLabel = 'serving',
+    this.costAmount,
     this.note,
   });
 
@@ -148,6 +155,7 @@ class DrinkLog {
   final String unitLabel;
   final double abvPercent;
   final double pureAlcoholGrams;
+  final double? costAmount;
   final DateTime consumedAt;
   final String? note;
   final String syncStatus;
@@ -166,6 +174,8 @@ class DrinkLog {
     String? unitLabel,
     double? abvPercent,
     double? pureAlcoholGrams,
+    double? costAmount,
+    bool clearCostAmount = false,
     DateTime? consumedAt,
     String? note,
     bool clearNote = false,
@@ -182,6 +192,7 @@ class DrinkLog {
       unitLabel: unitLabel ?? this.unitLabel,
       abvPercent: abvPercent ?? this.abvPercent,
       pureAlcoholGrams: pureAlcoholGrams ?? this.pureAlcoholGrams,
+      costAmount: clearCostAmount ? null : (costAmount ?? this.costAmount),
       consumedAt: consumedAt ?? this.consumedAt,
       note: clearNote ? null : (note ?? this.note),
       syncStatus: syncStatus ?? this.syncStatus,
@@ -201,6 +212,7 @@ class DrinkLog {
       'unit_label': unitLabel,
       'abv_percent': abvPercent,
       'pure_alcohol_g': pureAlcoholGrams,
+      'cost_amount': costAmount,
       'consumed_at': consumedAt.toUtc().toIso8601String(),
       'note': note,
       'sync_status': syncStatus,
@@ -220,6 +232,7 @@ class DrinkLog {
       unitLabel: (map['unit_label'] as String?) ?? 'serving',
       abvPercent: (map['abv_percent']! as num).toDouble(),
       pureAlcoholGrams: (map['pure_alcohol_g']! as num).toDouble(),
+      costAmount: (map['cost_amount'] as num?)?.toDouble(),
       consumedAt: DateTime.parse(map['consumed_at']! as String).toUtc(),
       note: map['note'] as String?,
       syncStatus: (map['sync_status'] as String?) ?? 'pending',

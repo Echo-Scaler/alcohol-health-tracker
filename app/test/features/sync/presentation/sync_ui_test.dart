@@ -1,8 +1,10 @@
 import 'package:alcohol_health_app/core/network/dio_client.dart';
 import 'package:alcohol_health_app/core/storage/secure_token_storage.dart';
 import 'package:alcohol_health_app/core/theme/app_theme.dart';
+import 'package:alcohol_health_app/features/check_in/data/check_in_local_store.dart';
 import 'package:alcohol_health_app/features/drink_log/data/drink_log_local_store.dart';
 import 'package:alcohol_health_app/features/drink_log/domain/drink_log.dart';
+import 'package:alcohol_health_app/features/goals/data/goal_local_store.dart';
 import 'package:alcohol_health_app/features/heart_rate/data/heart_rate_local_store.dart';
 import 'package:alcohol_health_app/features/home/presentation/home_dashboard_screen.dart';
 import 'package:alcohol_health_app/features/sleep/data/sleep_local_store.dart';
@@ -69,6 +71,9 @@ void main() {
                 .overrideWithValue(InMemorySleepLocalStore()),
             heartRateLocalStoreProvider
                 .overrideWithValue(InMemoryHeartRateLocalStore()),
+            goalLocalStoreProvider.overrideWithValue(InMemoryGoalLocalStore()),
+            checkInLocalStoreProvider
+                .overrideWithValue(InMemoryCheckInLocalStore()),
           ],
           child: _SyncAdapterBootstrap(
             adapter: adapter,

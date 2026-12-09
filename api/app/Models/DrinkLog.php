@@ -22,6 +22,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
     'unit_label',
     'abv_percent',
     'pure_alcohol_g',
+    'cost_amount',
     'consumed_at',
     'note',
 ])]
@@ -33,9 +34,11 @@ class DrinkLog extends Model
     public const CATEGORIES = [
         'beer',
         'wine',
+        'whisky',
         'spirits',
         'cocktail',
         'sake',
+        'shochu',
         'other',
     ];
 
@@ -59,6 +62,7 @@ class DrinkLog extends Model
             'quantity' => 'integer',
             'abv_percent' => 'float',
             'pure_alcohol_g' => 'float',
+            'cost_amount' => 'float',
             'consumed_at' => 'datetime',
         ];
     }

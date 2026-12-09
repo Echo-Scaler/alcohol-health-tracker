@@ -9,7 +9,7 @@ import 'package:sqflite/sqflite.dart';
 /// stores records offline and tracks `sync_status` for REST API sync.
 class AppDatabase {
   static const String _databaseName = 'alcohol_health_tracker.db';
-  static const int _databaseVersion = 4;
+  static const int _databaseVersion = 7;
 
   Database? _db;
 
@@ -28,6 +28,9 @@ class AppDatabase {
         await _createSleepRecordsTable(db);
         await _createHeartRateRecordsTable(db);
         await _createAppPreferencesTable(db);
+        await _createUserGoalsTable(db);
+        await _createDailyCheckInsTable(db);
+        await _createDrinkCatalogTables(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) {
@@ -43,6 +46,27 @@ class AppDatabase {
           );
           await db.execute(
             "ALTER TABLE drink_logs ADD COLUMN unit_label TEXT NOT NULL DEFAULT 'serving'",
+          );
+        }
+        if (oldVersion < 5) {
+          await _createUserGoalsTable(db);
+          await _createDailyCheckInsTable(db);
+        }
+        if (oldVersion < 6) {
+          await _createDrinkCatalogTables(db);
+        }
+        if (oldVersion < 7) {
+          await db.execute(
+            'ALTER TABLE drink_logs ADD COLUMN cost_amount REAL',
+          );
+          await db.execute(
+            "ALTER TABLE user_goals ADD COLUMN currency_code TEXT NOT NULL DEFAULT 'JPY'",
+          );
+          await db.execute(
+            'ALTER TABLE user_goals ADD COLUMN avg_spend_per_drinking_day REAL',
+          );
+          await db.execute(
+            'ALTER TABLE user_goals ADD COLUMN monthly_savings_goal REAL',
           );
         }
       },
@@ -62,6 +86,7 @@ class AppDatabase {
         unit_label TEXT NOT NULL DEFAULT 'serving',
         abv_percent REAL NOT NULL,
         pure_alcohol_g REAL NOT NULL,
+        cost_amount REAL,
         consumed_at TEXT NOT NULL,
         note TEXT,
         sync_status TEXT NOT NULL DEFAULT 'pending',
@@ -129,12 +154,89 @@ class AppDatabase {
     ''');
   }
 
+  Future<void> _createUserGoalsTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS user_goals (
+        id TEXT PRIMARY KEY,
+        daily_max_standard_drinks REAL,
+        weekly_max_standard_drinks REAL,
+        weekly_alcohol_free_days_target INTEGER NOT NULL DEFAULT 2,
+        is_paused INTEGER NOT NULL DEFAULT 0,
+        paused_at TEXT,
+        currency_code TEXT NOT NULL DEFAULT 'JPY',
+        avg_spend_per_drinking_day REAL,
+        monthly_savings_goal REAL,
+        sync_status TEXT NOT NULL DEFAULT 'pending',
+        updated_at TEXT NOT NULL
+      )
+    ''');
+  }
+
+  Future<void> _createDailyCheckInsTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS daily_check_ins (
+        id TEXT PRIMARY KEY,
+        check_in_date TEXT NOT NULL,
+        mood INTEGER NOT NULL,
+        stress_level INTEGER NOT NULL,
+        energy_level INTEGER NOT NULL,
+        anxiety_level INTEGER NOT NULL,
+        is_alcohol_free_day INTEGER NOT NULL DEFAULT 0,
+        note TEXT,
+        sync_status TEXT NOT NULL DEFAULT 'pending',
+        is_deleted INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_daily_check_ins_active_date
+      ON daily_check_ins (is_deleted, check_in_date DESC)
+    ''');
+  }
+
+  Future<void> _createDrinkCatalogTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS drink_catalog_items (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        brand TEXT,
+        category TEXT NOT NULL DEFAULT 'other',
+        default_volume_ml INTEGER NOT NULL,
+        default_unit_label TEXT NOT NULL DEFAULT 'serving',
+        abv_percent REAL NOT NULL,
+        barcode TEXT,
+        serving_presets_json TEXT,
+        is_custom INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_drink_catalog_barcode
+      ON drink_catalog_items (barcode)
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS favorite_drink_ids (
+        drink_catalog_item_id TEXT PRIMARY KEY,
+        created_at TEXT NOT NULL
+      )
+    ''');
+  }
+
   Future<void> clearHealthTables() async {
     final db = await open();
     await db.transaction((txn) async {
       await txn.delete('drink_logs');
       await txn.delete('sleep_records');
       await txn.delete('heart_rate_records');
+      await txn.delete('user_goals');
+      await txn.delete('daily_check_ins');
+      await txn.delete('drink_catalog_items');
+      await txn.delete('favorite_drink_ids');
     });
   }
 

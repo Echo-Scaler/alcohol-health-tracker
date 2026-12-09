@@ -1,4 +1,6 @@
 import 'package:alcohol_health_app/core/config/health_constants.dart';
+import 'package:alcohol_health_app/core/l10n/app_strings.dart';
+import 'package:alcohol_health_app/core/l10n/locale_controller.dart';
 import 'package:alcohol_health_app/core/theme/app_theme.dart';
 import 'package:alcohol_health_app/core/theme/theme_mode_controller.dart';
 import 'package:alcohol_health_app/core/widgets/bento_surface.dart';
@@ -6,6 +8,10 @@ import 'package:alcohol_health_app/features/auth/presentation/auth_controller.da
 import 'package:alcohol_health_app/features/demo/demo_data_seeder.dart';
 import 'package:alcohol_health_app/features/profile/presentation/widgets/data_export_sheet.dart';
 import 'package:alcohol_health_app/features/profile/presentation/widgets/delete_account_dialog.dart';
+import 'package:alcohol_health_app/features/settings/presentation/widgets/biometric_lock_card.dart';
+import 'package:alcohol_health_app/features/settings/presentation/widgets/language_selector_card.dart';
+import 'package:alcohol_health_app/features/settings/presentation/widgets/privacy_consent_card.dart';
+import 'package:alcohol_health_app/features/settings/presentation/widgets/smart_reminders_card.dart';
 import 'package:alcohol_health_app/features/sync/domain/sync_state.dart';
 import 'package:alcohol_health_app/features/sync/presentation/sync_controller.dart';
 import 'package:alcohol_health_app/features/sync/presentation/widgets/sync_status_pill.dart';
@@ -167,6 +173,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     _syncFromUserIfNeeded();
 
     final theme = Theme.of(context);
+    final strings = AppStrings(ref.watch(localeControllerProvider));
     final authState = ref.watch(authControllerProvider);
     final themeMode = ref.watch(themeModeControllerProvider);
     final syncState = ref.watch(syncControllerProvider);
@@ -189,7 +196,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Profile & Settings',
+              strings.profileTitle,
+              key: const Key('profile_screen_title'),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.titleLarge?.copyWith(
@@ -197,7 +205,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               ),
             ),
             Text(
-              'Account, Units & Appearance',
+              strings.profileSubtitle,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.bodySmall?.copyWith(
@@ -572,6 +580,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         ],
                       ),
                   ),
+                  const SizedBox(height: AppSpacing.md),
+                  const LanguageSelectorCard(),
+                  const SizedBox(height: AppSpacing.md),
+                  const SmartRemindersCard(),
+                  const SizedBox(height: AppSpacing.md),
+                  const BiometricLockCard(),
+                  const SizedBox(height: AppSpacing.md),
+                  const PrivacyConsentCard(),
                   const SizedBox(height: AppSpacing.md),
                   BentoSurface(
                     key: const Key('profile_sync_card'),

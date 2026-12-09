@@ -83,6 +83,9 @@ class DrinkLogController extends Controller
             'unit_label' => $unitLabel,
             'abv_percent' => $abvPercent,
             'pure_alcohol_g' => $pureAlcoholGrams,
+            'cost_amount' => array_key_exists('cost_amount', $validated) && $validated['cost_amount'] !== null
+                ? round((float) $validated['cost_amount'], 2)
+                : null,
             'consumed_at' => Carbon::parse((string) $validated['consumed_at'])->utc(),
             'note' => $validated['note'] ?? null,
         ];
@@ -150,6 +153,12 @@ class DrinkLogController extends Controller
 
         if (array_key_exists('note', $validated)) {
             $updateData['note'] = $validated['note'];
+        }
+
+        if (array_key_exists('cost_amount', $validated)) {
+            $updateData['cost_amount'] = $validated['cost_amount'] !== null
+                ? round((float) $validated['cost_amount'], 2)
+                : null;
         }
 
         $drinkLog->update($updateData);

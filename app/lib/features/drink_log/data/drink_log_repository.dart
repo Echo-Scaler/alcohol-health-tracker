@@ -25,6 +25,7 @@ class DrinkLogRepository {
     required double abvPercent,
     int quantity = 1,
     String unitLabel = 'serving',
+    double? costAmount,
     DateTime? consumedAt,
     String? note,
   }) async {
@@ -45,6 +46,7 @@ class DrinkLogRepository {
       unitLabel: unitLabel,
       abvPercent: abvPercent,
       pureAlcoholGrams: pureAlcohol,
+      costAmount: costAmount,
       consumedAt: (consumedAt ?? nowUtc).toUtc(),
       note: (trimmedNote == null || trimmedNote.isEmpty) ? null : trimmedNote,
       syncStatus: 'pending',
@@ -65,6 +67,8 @@ class DrinkLogRepository {
     required double abvPercent,
     int? quantity,
     String? unitLabel,
+    double? costAmount,
+    bool clearCostAmount = false,
     DateTime? consumedAt,
     String? note,
   }) async {
@@ -86,6 +90,8 @@ class DrinkLogRepository {
       unitLabel: effectiveUnit,
       abvPercent: abvPercent,
       pureAlcoholGrams: pureAlcohol,
+      costAmount: costAmount,
+      clearCostAmount: clearCostAmount,
       consumedAt: (consumedAt ?? existing.consumedAt).toUtc(),
       note: (trimmedNote == null || trimmedNote.isEmpty) ? null : trimmedNote,
       clearNote: trimmedNote == null || trimmedNote.isEmpty,

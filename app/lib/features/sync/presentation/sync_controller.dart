@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:alcohol_health_app/core/network/api_exception.dart';
 import 'package:alcohol_health_app/features/auth/domain/auth_state.dart';
 import 'package:alcohol_health_app/features/auth/presentation/auth_controller.dart';
+import 'package:alcohol_health_app/features/check_in/presentation/check_in_controller.dart';
 import 'package:alcohol_health_app/features/drink_log/presentation/drink_log_controller.dart';
+import 'package:alcohol_health_app/features/goals/presentation/goal_controller.dart';
 import 'package:alcohol_health_app/features/heart_rate/presentation/heart_rate_controller.dart';
 import 'package:alcohol_health_app/features/sleep/presentation/sleep_controller.dart';
 import 'package:alcohol_health_app/features/sync/data/sync_service.dart';
@@ -32,6 +34,12 @@ class SyncController extends Notifier<SyncState> {
       unawaited(refreshPendingCount());
     });
     ref.listen(heartRateControllerProvider, (_, _) {
+      unawaited(refreshPendingCount());
+    });
+    ref.listen(goalControllerProvider, (_, _) {
+      unawaited(refreshPendingCount());
+    });
+    ref.listen(checkInControllerProvider, (_, _) {
       unawaited(refreshPendingCount());
     });
 
@@ -68,6 +76,8 @@ class SyncController extends Notifier<SyncState> {
         ref.read(drinkLogControllerProvider.notifier).refresh(),
         ref.read(sleepControllerProvider.notifier).refresh(),
         ref.read(heartRateControllerProvider.notifier).refresh(),
+        ref.read(goalControllerProvider.notifier).refresh(),
+        ref.read(checkInControllerProvider.notifier).refresh(),
       ]);
 
       if (!ref.mounted) {

@@ -28,6 +28,17 @@ enum HistoryCategoryFilter {
   final String label;
 }
 
+enum HistorySortOrder {
+  newest(label: 'Newest'),
+  oldest(label: 'Oldest'),
+  highestAlcohol(label: 'Highest Alcohol'),
+  highestCost(label: 'Highest Cost');
+
+  const HistorySortOrder({required this.label});
+
+  final String label;
+}
+
 enum HistoryEntryType {
   drink,
   sleep,

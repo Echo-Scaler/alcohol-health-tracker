@@ -48,6 +48,7 @@ class UpdateDrinkLogRequest extends FormRequest
             'quantity' => ['sometimes', 'required', 'integer', 'min:1', 'max:50'],
             'unit_label' => ['sometimes', 'required', 'string', Rule::in(DrinkLog::UNIT_LABELS)],
             'abv_percent' => ['sometimes', 'required', 'numeric', 'min:0', 'max:100'],
+            'cost_amount' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:10000000'],
             'consumed_at' => ['sometimes', 'required', 'date'],
             'note' => ['sometimes', 'nullable', 'string', 'max:500'],
         ];

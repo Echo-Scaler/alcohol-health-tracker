@@ -3,6 +3,7 @@ import 'package:alcohol_health_app/core/theme/app_theme.dart';
 import 'package:alcohol_health_app/core/utils/alcohol_calculator.dart';
 import 'package:alcohol_health_app/core/widgets/bento_surface.dart';
 import 'package:alcohol_health_app/features/auth/presentation/auth_controller.dart';
+import 'package:alcohol_health_app/features/demo/demo_data_seeder.dart';
 import 'package:alcohol_health_app/features/drink_log/data/drink_log_repository.dart';
 import 'package:alcohol_health_app/features/drink_log/presentation/drink_log_controller.dart';
 import 'package:alcohol_health_app/features/drink_log/presentation/widgets/quick_add_drink_sheet.dart';
@@ -61,25 +62,53 @@ class HomeDashboardScreen extends ConsumerWidget {
       orElse: () => null,
     );
 
+    final initialLetter = (user?.name.trim().isNotEmpty ?? false)
+        ? user!.name.trim().substring(0, 1).toUpperCase()
+        : 'H';
+
     return Scaffold(
       appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        title: Row(
           children: [
-            Text(
-              user != null ? 'Hello, ${user.name}' : 'Health Overview',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
+            CircleAvatar(
+              key: const Key('home_user_avatar'),
+              radius: 18,
+              backgroundColor: AppColors.primaryBotanical.withValues(alpha: 0.14),
+              backgroundImage: user?.avatarUrl != null
+                  ? NetworkImage(user!.avatarUrl!)
+                  : null,
+              child: user?.avatarUrl == null
+                  ? Text(
+                      initialLetter,
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: AppColors.primaryBotanical,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    )
+                  : null,
             ),
-            Text(
-              'Personal Alcohol & Health Log',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    user != null ? 'Hello, ${user.name}' : 'Health Overview',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Text(
+                    'Personal Alcohol & Health Log',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -205,6 +234,19 @@ class HomeDashboardScreen extends ConsumerWidget {
                           existingLog: drink,
                         ),
                       ),
+                      if (allLogs.isEmpty &&
+                          latestSleep == null &&
+                          latestHeartRate == null) ...[
+                        const SizedBox(height: AppSpacing.md),
+                        OutlinedButton.icon(
+                          key: const Key('home_load_demo_data_button'),
+                          onPressed: () => ref
+                              .read(demoDataSeederProvider)
+                              .loadSevenDayDemoData(),
+                          icon: const Icon(Icons.auto_graph_rounded, size: 18),
+                          label: const Text('Load 7-Day Demo Data'),
+                        ),
+                      ],
                       const SizedBox(height: AppSpacing.lg),
                       Text(
                         'Personal tracking summary only — not medical advice or a safety verdict.',

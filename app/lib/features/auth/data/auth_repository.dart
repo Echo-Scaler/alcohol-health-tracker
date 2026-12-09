@@ -104,15 +104,58 @@ class AuthRepository {
     required String name,
     required String timezone,
     required double? standardDrinkG,
+    int? age,
+    bool includeAge = false,
   }) async {
     try {
+      final payload = <String, Object?>{
+        'name': name.trim(),
+        'timezone': timezone.trim(),
+        'standard_drink_g': standardDrinkG,
+      };
+      if (includeAge) {
+        payload['age'] = age;
+      }
       final response = await dio.patch<Map<String, dynamic>>(
         '/auth/preferences',
-        data: {
-          'name': name.trim(),
-          'timezone': timezone.trim(),
-          'standard_drink_g': standardDrinkG,
-        },
+        data: payload,
+      );
+      final userJson = response.data?['user'];
+      if (userJson is! Map<String, dynamic>) {
+        throw const ApiException(message: 'Unexpected user profile response.');
+      }
+      return AuthUser.fromJson(userJson);
+    } on DioException catch (error) {
+      throw ApiException.fromDioException(error);
+    }
+  }
+
+  Future<AuthUser> uploadAvatar({
+    required Uint8List bytes,
+    required String filename,
+  }) async {
+    try {
+      final formData = FormData.fromMap({
+        'avatar': MultipartFile.fromBytes(bytes, filename: filename),
+      });
+      final response = await dio.post<Map<String, dynamic>>(
+        '/profile/avatar',
+        data: formData,
+      );
+      final userJson = response.data?['user'];
+      if (userJson is! Map<String, dynamic>) {
+        throw const ApiException(message: 'Unexpected user profile response.');
+      }
+      return AuthUser.fromJson(userJson);
+    } on DioException catch (error) {
+      throw ApiException.fromDioException(error);
+    }
+  }
+
+  Future<AuthUser> deleteAvatar() async {
+    try {
+      final response = await dio.delete<Map<String, dynamic>>(
+        '/profile/avatar',
       );
       final userJson = response.data?['user'];
       if (userJson is! Map<String, dynamic>) {

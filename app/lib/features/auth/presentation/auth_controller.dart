@@ -132,6 +132,8 @@ class AuthController extends Notifier<AuthState> {
     required String name,
     required String timezone,
     required double? standardDrinkG,
+    int? age,
+    bool includeAge = false,
   }) async {
     try {
       final updatedUser =
@@ -139,6 +141,8 @@ class AuthController extends Notifier<AuthState> {
                 name: name,
                 timezone: timezone,
                 standardDrinkG: standardDrinkG,
+                age: age,
+                includeAge: includeAge,
               );
       if (!ref.mounted) {
         return null;
@@ -149,6 +153,21 @@ class AuthController extends Notifier<AuthState> {
       return error.message;
     } catch (_) {
       return 'Unable to update preferences. Please try again.';
+    }
+  }
+
+  Future<String?> removeAvatar() async {
+    try {
+      final updatedUser = await ref.read(authRepositoryProvider).deleteAvatar();
+      if (!ref.mounted) {
+        return null;
+      }
+      state = AuthState.authenticated(updatedUser);
+      return null;
+    } on ApiException catch (error) {
+      return error.message;
+    } catch (_) {
+      return 'Unable to remove avatar. Please try again.';
     }
   }
 

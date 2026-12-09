@@ -5,13 +5,17 @@ import 'package:alcohol_health_app/core/config/health_constants.dart';
 /// Note: Values calculated on the client are for instant offline UX preview
 /// only. The Laravel API always recalculates authoritative values server-side.
 abstract final class AlcoholCalculator {
-  /// Formula: `volume_ml * abv_percent / 100 * 0.789`, rounded to 2 decimals.
+  /// Formula: `volume_ml * quantity * abv_percent / 100 * 0.789`, rounded to 2 decimals.
   static double calculatePureAlcoholGrams({
     required int volumeMl,
     required double abvPercent,
+    int quantity = 1,
   }) {
     if (volumeMl < 0) {
       throw ArgumentError.value(volumeMl, 'volumeMl', 'Must be non-negative.');
+    }
+    if (quantity < 1) {
+      throw ArgumentError.value(quantity, 'quantity', 'Must be at least 1.');
     }
     if (abvPercent < 0 || abvPercent > 100) {
       throw ArgumentError.value(
@@ -21,8 +25,11 @@ abstract final class AlcoholCalculator {
       );
     }
 
-    final raw =
-        volumeMl * abvPercent / 100.0 * HealthConstants.ethanolDensityGPerMl;
+    final raw = volumeMl *
+        quantity *
+        abvPercent /
+        100.0 *
+        HealthConstants.ethanolDensityGPerMl;
     return _roundToTwoDecimals(raw);
   }
 

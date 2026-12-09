@@ -23,6 +23,8 @@ class DrinkLogRepository {
     required String category,
     required int volumeMl,
     required double abvPercent,
+    int quantity = 1,
+    String unitLabel = 'serving',
     DateTime? consumedAt,
     String? note,
   }) async {
@@ -31,6 +33,7 @@ class DrinkLogRepository {
     final pureAlcohol = AlcoholCalculator.calculatePureAlcoholGrams(
       volumeMl: volumeMl,
       abvPercent: abvPercent,
+      quantity: quantity,
     );
 
     final log = DrinkLog(
@@ -38,6 +41,8 @@ class DrinkLogRepository {
       drinkName: drinkName.trim(),
       category: category,
       volumeMl: volumeMl,
+      quantity: quantity,
+      unitLabel: unitLabel,
       abvPercent: abvPercent,
       pureAlcoholGrams: pureAlcohol,
       consumedAt: (consumedAt ?? nowUtc).toUtc(),
@@ -58,20 +63,27 @@ class DrinkLogRepository {
     required String category,
     required int volumeMl,
     required double abvPercent,
+    int? quantity,
+    String? unitLabel,
     DateTime? consumedAt,
     String? note,
   }) async {
     final nowUtc = DateTime.now().toUtc();
     final trimmedNote = note?.trim();
+    final effectiveQty = quantity ?? existing.quantity;
+    final effectiveUnit = unitLabel ?? existing.unitLabel;
     final pureAlcohol = AlcoholCalculator.calculatePureAlcoholGrams(
       volumeMl: volumeMl,
       abvPercent: abvPercent,
+      quantity: effectiveQty,
     );
 
     final updated = existing.copyWith(
       drinkName: drinkName.trim(),
       category: category,
       volumeMl: volumeMl,
+      quantity: effectiveQty,
+      unitLabel: effectiveUnit,
       abvPercent: abvPercent,
       pureAlcoholGrams: pureAlcohol,
       consumedAt: (consumedAt ?? existing.consumedAt).toUtc(),

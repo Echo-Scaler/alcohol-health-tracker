@@ -3,6 +3,7 @@ import 'package:alcohol_health_app/core/theme/app_theme.dart';
 import 'package:alcohol_health_app/core/theme/theme_mode_controller.dart';
 import 'package:alcohol_health_app/core/widgets/bento_surface.dart';
 import 'package:alcohol_health_app/features/auth/presentation/auth_controller.dart';
+import 'package:alcohol_health_app/features/demo/demo_data_seeder.dart';
 import 'package:alcohol_health_app/features/profile/presentation/widgets/data_export_sheet.dart';
 import 'package:alcohol_health_app/features/profile/presentation/widgets/delete_account_dialog.dart';
 import 'package:alcohol_health_app/features/sync/domain/sync_state.dart';
@@ -49,6 +50,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
+  final _ageController = TextEditingController();
   final _standardDrinkController = TextEditingController();
 
   String _selectedTimezone = 'UTC';
@@ -61,6 +63,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   @override
   void dispose() {
     _nameController.dispose();
+    _ageController.dispose();
     _standardDrinkController.dispose();
     super.dispose();
   }
@@ -75,6 +78,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     }
     _initialized = true;
     _nameController.text = user.name;
+    _ageController.text = user.age != null ? user.age.toString() : '';
     _selectedTimezone = user.timezone;
     _useWhoDefault = user.standardDrinkG == null;
     _standardDrinkController.text = user.standardDrinkG != null
@@ -101,6 +105,19 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       standardDrinkPayload = parsed;
     }
 
+    final rawAge = _ageController.text.trim();
+    int? parsedAge;
+    if (rawAge.isNotEmpty) {
+      parsedAge = int.tryParse(rawAge);
+      if (parsedAge == null || parsedAge < 18 || parsedAge > 120) {
+        setState(() {
+          _errorMessage = 'Age must be between 18 and 120.';
+          _successMessage = null;
+        });
+        return;
+      }
+    }
+
     setState(() {
       _isSaving = true;
       _errorMessage = null;
@@ -111,6 +128,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           name: _nameController.text,
           timezone: _selectedTimezone,
           standardDrinkG: standardDrinkPayload,
+          age: parsedAge,
+          includeAge: rawAge.isNotEmpty ||
+              ref.read(authControllerProvider).user?.age != null,
         );
 
     if (!mounted) {
@@ -315,6 +335,30 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                 }
                                 if (trimmed.length > 100) {
                                   return 'Display name must be 100 characters or fewer.';
+                                }
+                                return null;
+                              },
+                            ),
+                            const SizedBox(height: AppSpacing.md),
+                            TextFormField(
+                              key: const Key('profile_age_field'),
+                              controller: _ageController,
+                              enabled: !_isSaving,
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(
+                                labelText: 'Age (optional, 18–120)',
+                                hintText: 'e.g. 28',
+                              ),
+                              validator: (value) {
+                                final trimmed = value?.trim() ?? '';
+                                if (trimmed.isEmpty) {
+                                  return null;
+                                }
+                                final parsed = int.tryParse(trimmed);
+                                if (parsed == null ||
+                                    parsed < 18 ||
+                                    parsed > 120) {
+                                  return 'Enter an age between 18 and 120.';
                                 }
                                 return null;
                               },
@@ -607,6 +651,23 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                             onPressed: () => showDataExportSheet(context),
                             icon: const Icon(Icons.download_outlined, size: 18),
                             label: const Text('Export My Data (JSON / CSV)'),
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                          OutlinedButton.icon(
+                            key: const Key('profile_load_demo_button'),
+                            onPressed: () async {
+                              await ref
+                                  .read(demoDataSeederProvider)
+                                  .loadSevenDayDemoData();
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('7-day demo data loaded.'),
+                                ),
+                              );
+                            },
+                            icon: const Icon(Icons.auto_graph_rounded, size: 18),
+                            label: const Text('Load 7-Day Demo Data'),
                           ),
                           const SizedBox(height: AppSpacing.sm),
                           OutlinedButton.icon(

@@ -9,7 +9,7 @@ import 'package:sqflite/sqflite.dart';
 /// stores records offline and tracks `sync_status` for REST API sync.
 class AppDatabase {
   static const String _databaseName = 'alcohol_health_tracker.db';
-  static const int _databaseVersion = 3;
+  static const int _databaseVersion = 4;
 
   Database? _db;
 
@@ -37,6 +37,14 @@ class AppDatabase {
         if (oldVersion < 3) {
           await _createAppPreferencesTable(db);
         }
+        if (oldVersion < 4) {
+          await db.execute(
+            'ALTER TABLE drink_logs ADD COLUMN quantity INTEGER NOT NULL DEFAULT 1',
+          );
+          await db.execute(
+            "ALTER TABLE drink_logs ADD COLUMN unit_label TEXT NOT NULL DEFAULT 'serving'",
+          );
+        }
       },
     );
 
@@ -50,6 +58,8 @@ class AppDatabase {
         drink_name TEXT NOT NULL,
         category TEXT NOT NULL DEFAULT 'other',
         volume_ml INTEGER NOT NULL,
+        quantity INTEGER NOT NULL DEFAULT 1,
+        unit_label TEXT NOT NULL DEFAULT 'serving',
         abv_percent REAL NOT NULL,
         pure_alcohol_g REAL NOT NULL,
         consumed_at TEXT NOT NULL,

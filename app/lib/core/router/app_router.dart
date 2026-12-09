@@ -1,4 +1,7 @@
 import 'package:alcohol_health_app/core/navigation/app_navigation_shell.dart';
+import 'package:alcohol_health_app/core/theme/app_theme.dart';
+import 'package:alcohol_health_app/core/widgets/bento_surface.dart';
+import 'package:alcohol_health_app/core/widgets/brand_mark.dart';
 import 'package:alcohol_health_app/features/auth/domain/auth_state.dart';
 import 'package:alcohol_health_app/features/auth/presentation/auth_controller.dart';
 import 'package:alcohol_health_app/features/auth/presentation/login_screen.dart';
@@ -116,9 +119,38 @@ class _SessionCheckingScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
-      body: Center(
-        child: CircularProgressIndicator(),
+    final theme = Theme.of(context);
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.xl),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const BrandMark(size: 64),
+                const SizedBox(height: AppSpacing.md),
+                const EditorialKicker('Personal Wellness Journal'),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  'Alcohol & Health',
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.4,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                SizedBox(
+                  width: 120,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(99),
+                    child: const LinearProgressIndicator(minHeight: 3),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

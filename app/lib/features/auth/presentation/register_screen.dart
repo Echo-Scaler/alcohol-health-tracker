@@ -1,5 +1,7 @@
 import 'package:alcohol_health_app/core/router/app_router.dart';
 import 'package:alcohol_health_app/core/theme/app_theme.dart';
+import 'package:alcohol_health_app/core/widgets/bento_surface.dart';
+import 'package:alcohol_health_app/core/widgets/brand_mark.dart';
 import 'package:alcohol_health_app/features/auth/presentation/auth_controller.dart';
 import 'package:alcohol_health_app/features/auth/presentation/widgets/auth_error_banner.dart';
 import 'package:flutter/material.dart';
@@ -64,10 +66,18 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      const Align(
+                        alignment: Alignment.centerLeft,
+                        child: BrandMark(size: 48),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      const EditorialKicker('Get Started'),
+                      const SizedBox(height: AppSpacing.xs),
                       Text(
                         'Create account',
                         style: theme.textTheme.headlineMedium?.copyWith(
                           fontWeight: FontWeight.w700,
+                          letterSpacing: -0.5,
                         ),
                       ),
                       const SizedBox(height: AppSpacing.sm),

@@ -13,8 +13,12 @@ import 'package:alcohol_health_app/features/home/presentation/widgets/alcohol_he
 import 'package:alcohol_health_app/features/home/presentation/widgets/health_bento_row.dart';
 import 'package:alcohol_health_app/features/home/presentation/widgets/home_dashboard_skeleton.dart';
 import 'package:alcohol_health_app/features/home/presentation/widgets/today_drink_list_section.dart';
+import 'package:alcohol_health_app/features/insights/domain/health_insights_analyzer.dart';
+import 'package:alcohol_health_app/features/insights/presentation/widgets/personal_insights_bento_card.dart';
+import 'package:alcohol_health_app/features/sleep/domain/sleep_record.dart';
 import 'package:alcohol_health_app/features/sleep/presentation/sleep_controller.dart';
 import 'package:alcohol_health_app/features/sleep/presentation/widgets/quick_add_sleep_sheet.dart';
+import 'package:alcohol_health_app/features/heart_rate/domain/heart_rate_record.dart';
 import 'package:alcohol_health_app/features/sync/presentation/sync_controller.dart';
 import 'package:alcohol_health_app/features/sync/presentation/widgets/sync_status_pill.dart';
 import 'package:flutter/material.dart';
@@ -101,7 +105,10 @@ class HomeDashboardScreen extends ConsumerWidget {
                     ),
                   ),
                   Text(
-                    'Personal Alcohol & Health Log',
+                    user?.age != null
+                        ? 'Age ${user!.age} · Personal Wellness Log'
+                        : 'Personal Alcohol & Health Log',
+                    key: const Key('home_header_subtitle'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall?.copyWith(
@@ -143,7 +150,7 @@ class HomeDashboardScreen extends ConsumerWidget {
               AppSpacing.md,
               AppSpacing.sm,
               AppSpacing.md,
-              AppSpacing.dockClearance + 56,
+              AppSpacing.dockClearance + 96,
             ),
           child: Center(
             child: ConstrainedBox(
@@ -220,6 +227,17 @@ class HomeDashboardScreen extends ConsumerWidget {
                         onSleepTap: () => showQuickAddSleepSheet(context),
                         onHeartRateTap: () =>
                             showQuickAddHeartRateSheet(context),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      PersonalInsightsBentoCard(
+                        insights: HealthInsightsAnalyzer.analyze(
+                          drinkLogs: allLogs,
+                          sleepRecords:
+                              sleepAsync.asData?.value ?? const <SleepRecord>[],
+                          heartRateRecords: heartRateAsync.asData?.value ??
+                              const <HeartRateRecord>[],
+                          standardDrinkUnitGrams: standardDrinkUnit,
+                        ),
                       ),
                       const SizedBox(height: AppSpacing.lg),
                       TodayDrinkListSection(

@@ -12,6 +12,8 @@ import 'package:alcohol_health_app/features/history/domain/history_models.dart';
 import 'package:alcohol_health_app/features/history/presentation/widgets/history_summary_bento.dart';
 import 'package:alcohol_health_app/features/history/presentation/widgets/history_timeline_section.dart';
 import 'package:alcohol_health_app/features/home/presentation/widgets/home_dashboard_skeleton.dart';
+import 'package:alcohol_health_app/features/insights/domain/health_insights_analyzer.dart';
+import 'package:alcohol_health_app/features/insights/presentation/widgets/personal_insights_bento_card.dart';
 import 'package:alcohol_health_app/features/sleep/domain/sleep_record.dart';
 import 'package:alcohol_health_app/features/sleep/presentation/sleep_controller.dart';
 import 'package:alcohol_health_app/features/sleep/presentation/widgets/quick_add_sleep_sheet.dart';
@@ -158,6 +160,16 @@ class _HistoryTrendsScreenState extends ConsumerState<HistoryTrendsScreen> {
                               ),
                               const SizedBox(height: AppSpacing.md),
                               HistorySummaryBento(summary: summary),
+                              const SizedBox(height: AppSpacing.md),
+                              PersonalInsightsBentoCard(
+                                insights: HealthInsightsAnalyzer.analyze(
+                                  drinkLogs: drinkLogs,
+                                  sleepRecords: sleepRecords,
+                                  heartRateRecords: heartRateRecords,
+                                  standardDrinkUnitGrams: standardDrinkUnit,
+                                  windowDays: _selectedRange.days,
+                                ),
+                              ),
                               const SizedBox(height: AppSpacing.lg),
                               HistoryTimelineSection(
                                 selectedFilter: _selectedFilter,

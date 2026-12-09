@@ -15,12 +15,16 @@ use InvalidArgumentException;
 class AlcoholCalculatorService
 {
     /**
-     * Formula: volume_ml * abv_percent / 100 * 0.789, rounded to 2 decimal places.
+     * Formula: volume_ml * quantity * abv_percent / 100 * 0.789, rounded to 2 decimal places.
      */
-    public function calculatePureAlcoholGrams(int $volumeMl, float $abvPercent): float
+    public function calculatePureAlcoholGrams(int $volumeMl, float $abvPercent, int $quantity = 1): float
     {
         if ($volumeMl < 0) {
             throw new InvalidArgumentException('Volume in mL must be non-negative.');
+        }
+
+        if ($quantity < 1) {
+            throw new InvalidArgumentException('Quantity must be at least 1.');
         }
 
         if ($abvPercent < 0.0 || $abvPercent > 100.0) {
@@ -28,7 +32,7 @@ class AlcoholCalculatorService
         }
 
         $density = (float) config('health.ethanol_density_g_per_ml', 0.789);
-        $grams = $volumeMl * ($abvPercent / 100.0) * $density;
+        $grams = $volumeMl * $quantity * ($abvPercent / 100.0) * $density;
 
         return round($grams, 2);
     }

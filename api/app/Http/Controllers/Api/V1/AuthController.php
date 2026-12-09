@@ -18,6 +18,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\PersonalAccessToken;
 
@@ -85,6 +86,9 @@ class AuthController extends Controller
         if (array_key_exists('name', $validated)) {
             $updates['name'] = $validated['name'];
         }
+        if (array_key_exists('age', $validated)) {
+            $updates['age'] = $validated['age'] !== null ? (int) $validated['age'] : null;
+        }
         if (array_key_exists('timezone', $validated)) {
             $updates['timezone'] = $validated['timezone'];
         }
@@ -136,6 +140,9 @@ class AuthController extends Controller
         }
 
         DB::transaction(function () use ($user): void {
+            if (is_string($user->avatar_path) && $user->avatar_path !== '') {
+                Storage::disk('public')->delete($user->avatar_path);
+            }
             DrinkLog::withTrashed()->where('user_id', $user->id)->forceDelete();
             SleepRecord::withTrashed()->where('user_id', $user->id)->forceDelete();
             HeartRateRecord::withTrashed()->where('user_id', $user->id)->forceDelete();

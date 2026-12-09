@@ -9,7 +9,7 @@ import 'package:sqflite/sqflite.dart';
 /// stores records offline and tracks `sync_status` for REST API sync.
 class AppDatabase {
   static const String _databaseName = 'alcohol_health_tracker.db';
-  static const int _databaseVersion = 4;
+  static const int _databaseVersion = 5;
 
   Database? _db;
 
@@ -28,6 +28,8 @@ class AppDatabase {
         await _createSleepRecordsTable(db);
         await _createHeartRateRecordsTable(db);
         await _createAppPreferencesTable(db);
+        await _createUserGoalsTable(db);
+        await _createDailyCheckInsTable(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) {
@@ -44,6 +46,10 @@ class AppDatabase {
           await db.execute(
             "ALTER TABLE drink_logs ADD COLUMN unit_label TEXT NOT NULL DEFAULT 'serving'",
           );
+        }
+        if (oldVersion < 5) {
+          await _createUserGoalsTable(db);
+          await _createDailyCheckInsTable(db);
         }
       },
     );
@@ -129,12 +135,53 @@ class AppDatabase {
     ''');
   }
 
+  Future<void> _createUserGoalsTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS user_goals (
+        id TEXT PRIMARY KEY,
+        daily_max_standard_drinks REAL,
+        weekly_max_standard_drinks REAL,
+        weekly_alcohol_free_days_target INTEGER NOT NULL DEFAULT 2,
+        is_paused INTEGER NOT NULL DEFAULT 0,
+        paused_at TEXT,
+        sync_status TEXT NOT NULL DEFAULT 'pending',
+        updated_at TEXT NOT NULL
+      )
+    ''');
+  }
+
+  Future<void> _createDailyCheckInsTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS daily_check_ins (
+        id TEXT PRIMARY KEY,
+        check_in_date TEXT NOT NULL,
+        mood INTEGER NOT NULL,
+        stress_level INTEGER NOT NULL,
+        energy_level INTEGER NOT NULL,
+        anxiety_level INTEGER NOT NULL,
+        is_alcohol_free_day INTEGER NOT NULL DEFAULT 0,
+        note TEXT,
+        sync_status TEXT NOT NULL DEFAULT 'pending',
+        is_deleted INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_daily_check_ins_active_date
+      ON daily_check_ins (is_deleted, check_in_date DESC)
+    ''');
+  }
+
   Future<void> clearHealthTables() async {
     final db = await open();
     await db.transaction((txn) async {
       await txn.delete('drink_logs');
       await txn.delete('sleep_records');
       await txn.delete('heart_rate_records');
+      await txn.delete('user_goals');
+      await txn.delete('daily_check_ins');
     });
   }
 

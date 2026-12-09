@@ -3,10 +3,18 @@ import 'package:alcohol_health_app/core/theme/app_theme.dart';
 import 'package:alcohol_health_app/core/utils/alcohol_calculator.dart';
 import 'package:alcohol_health_app/core/widgets/bento_surface.dart';
 import 'package:alcohol_health_app/features/auth/presentation/auth_controller.dart';
+import 'package:alcohol_health_app/features/check_in/data/check_in_repository.dart';
+import 'package:alcohol_health_app/features/check_in/domain/daily_check_in.dart';
+import 'package:alcohol_health_app/features/check_in/presentation/check_in_controller.dart';
+import 'package:alcohol_health_app/features/check_in/presentation/widgets/daily_check_in_bento_card.dart';
+import 'package:alcohol_health_app/features/check_in/presentation/widgets/quick_check_in_sheet.dart';
 import 'package:alcohol_health_app/features/demo/demo_data_seeder.dart';
 import 'package:alcohol_health_app/features/drink_log/data/drink_log_repository.dart';
 import 'package:alcohol_health_app/features/drink_log/presentation/drink_log_controller.dart';
 import 'package:alcohol_health_app/features/drink_log/presentation/widgets/quick_add_drink_sheet.dart';
+import 'package:alcohol_health_app/features/goals/presentation/goal_controller.dart';
+import 'package:alcohol_health_app/features/goals/presentation/widgets/goal_editor_sheet.dart';
+import 'package:alcohol_health_app/features/goals/presentation/widgets/goal_progress_bento_card.dart';
 import 'package:alcohol_health_app/features/heart_rate/presentation/heart_rate_controller.dart';
 import 'package:alcohol_health_app/features/heart_rate/presentation/widgets/quick_add_heart_rate_sheet.dart';
 import 'package:alcohol_health_app/features/home/presentation/widgets/alcohol_hero_card.dart';
@@ -52,6 +60,8 @@ class HomeDashboardScreen extends ConsumerWidget {
     final drinkLogsAsync = ref.watch(drinkLogControllerProvider);
     final sleepAsync = ref.watch(sleepControllerProvider);
     final heartRateAsync = ref.watch(heartRateControllerProvider);
+    final goalAsync = ref.watch(goalControllerProvider);
+    final checkInsAsync = ref.watch(checkInControllerProvider);
     final user = authState.user;
     final standardDrinkUnit =
         user?.effectiveStandardDrinkG ?? HealthConstants.standardDrinkGrams;
@@ -227,6 +237,34 @@ class HomeDashboardScreen extends ConsumerWidget {
                         onSleepTap: () => showQuickAddSleepSheet(context),
                         onHeartRateTap: () =>
                             showQuickAddHeartRateSheet(context),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      GoalProgressBentoCard(
+                        goal: goalAsync.asData?.value,
+                        drinkLogs: allLogs,
+                        standardDrinkUnitGrams: standardDrinkUnit,
+                        onEditPressed: () => showGoalEditorSheet(
+                          context,
+                          existingGoal: goalAsync.asData?.value,
+                        ),
+                        onTogglePausePressed: () => ref
+                            .read(goalControllerProvider.notifier)
+                            .togglePause(),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      DailyCheckInBentoCard(
+                        todayCheckIn: CheckInRepository.findTodayCheckIn(
+                          checkInsAsync.asData?.value ??
+                              const <DailyCheckIn>[],
+                        ),
+                        onCheckInPressed: () => showQuickCheckInSheet(
+                          context,
+                          existingCheckIn: CheckInRepository.findTodayCheckIn(
+                            checkInsAsync.asData?.value ??
+                                const <DailyCheckIn>[],
+                          ),
+                          defaultAlcoholFreeDay: todayDrinks.isEmpty,
+                        ),
                       ),
                       const SizedBox(height: AppSpacing.md),
                       PersonalInsightsBentoCard(

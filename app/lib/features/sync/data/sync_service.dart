@@ -1,7 +1,11 @@
 import 'package:alcohol_health_app/core/network/api_exception.dart';
 import 'package:alcohol_health_app/core/network/dio_client.dart';
+import 'package:alcohol_health_app/features/check_in/data/check_in_local_store.dart';
+import 'package:alcohol_health_app/features/check_in/domain/daily_check_in.dart';
 import 'package:alcohol_health_app/features/drink_log/data/drink_log_local_store.dart';
 import 'package:alcohol_health_app/features/drink_log/domain/drink_log.dart';
+import 'package:alcohol_health_app/features/goals/data/goal_local_store.dart';
+import 'package:alcohol_health_app/features/goals/domain/user_goal.dart';
 import 'package:alcohol_health_app/features/heart_rate/data/heart_rate_local_store.dart';
 import 'package:alcohol_health_app/features/heart_rate/domain/heart_rate_record.dart';
 import 'package:alcohol_health_app/features/sleep/data/sleep_local_store.dart';
@@ -32,20 +36,31 @@ class SyncService {
     required this.drinkLogStore,
     required this.sleepStore,
     required this.heartRateStore,
+    this.goalStore,
+    this.checkInStore,
   });
 
   final Dio dio;
   final DrinkLogLocalStore drinkLogStore;
   final SleepLocalStore sleepStore;
   final HeartRateLocalStore heartRateStore;
+  final GoalLocalStore? goalStore;
+  final CheckInLocalStore? checkInStore;
 
   Future<int> countPending() async {
     final results = await Future.wait([
       drinkLogStore.fetchPendingLogs(),
       sleepStore.fetchPendingRecords(),
       heartRateStore.fetchPendingRecords(),
+      checkInStore?.fetchPendingCheckIns() ?? Future.value(const <DailyCheckIn>[]),
     ]);
-    return results[0].length + results[1].length + results[2].length;
+    final localGoal = await goalStore?.fetchGoal();
+    final goalPending = (localGoal != null && localGoal.syncStatus == 'pending') ? 1 : 0;
+    return results[0].length +
+        results[1].length +
+        results[2].length +
+        results[3].length +
+        goalPending;
   }
 
   Future<SyncOutcome> syncAll() async {
@@ -53,6 +68,12 @@ class SyncService {
       await _syncDrinkLogs();
       await _syncSleepRecords();
       await _syncHeartRateRecords();
+      if (goalStore != null) {
+        await _syncGoal();
+      }
+      if (checkInStore != null) {
+        await _syncDailyCheckIns();
+      }
 
       final remaining = await countPending();
       return SyncOutcome(
@@ -349,6 +370,136 @@ class SyncService {
           : nowUtc,
     );
   }
+
+  Future<void> _syncGoal() async {
+    final store = goalStore!;
+    final local = await store.fetchGoal();
+
+    if (local != null && local.syncStatus == 'pending') {
+      final response = await dio.put<Map<String, dynamic>>(
+        '/goals',
+        data: {
+          'daily_max_standard_drinks': local.dailyMaxStandardDrinks,
+          'weekly_max_standard_drinks': local.weeklyMaxStandardDrinks,
+          'weekly_alcohol_free_days_target': local.weeklyAlcoholFreeDaysTarget,
+          'is_paused': local.isPaused,
+        },
+      );
+      final data = response.data?['data'];
+      if (data is Map<String, dynamic>) {
+        await store.upsertGoal(_userGoalFromRemote(data));
+      }
+      return;
+    }
+
+    final response = await dio.get<Map<String, dynamic>>('/goals');
+    final data = response.data?['data'];
+    if (data is Map<String, dynamic>) {
+      final remote = _userGoalFromRemote(data);
+      if (_shouldAcceptRemote(
+        localSyncStatus: local?.syncStatus,
+        localUpdatedAt: local?.updatedAt,
+        remoteUpdatedAt: remote.updatedAt,
+      )) {
+        await store.upsertGoal(remote);
+      }
+    }
+  }
+
+  Future<void> _syncDailyCheckIns() async {
+    final store = checkInStore!;
+    final pending = await store.fetchPendingCheckIns();
+
+    for (final local in pending) {
+      if (local.isDeleted) {
+        await _pushDelete('/daily-check-ins/${local.id}');
+        await store.upsertCheckIn(local.copyWith(syncStatus: 'synced'));
+        continue;
+      }
+
+      final payload = {
+        'id': local.id,
+        'check_in_date': local.checkInDate,
+        'mood': local.mood,
+        'stress_level': local.stressLevel,
+        'energy_level': local.energyLevel,
+        'anxiety_level': local.anxietyLevel,
+        'is_alcohol_free_day': local.isAlcoholFreeDay,
+        'note': local.note,
+      };
+
+      final remoteJson = await _pushUpsert(
+        collectionPath: '/daily-check-ins',
+        itemPath: '/daily-check-ins/${local.id}',
+        payload: payload,
+      );
+      if (remoteJson != null) {
+        await store.upsertCheckIn(_dailyCheckInFromRemote(remoteJson));
+      }
+    }
+
+    final response = await dio.get<Map<String, dynamic>>(
+      '/daily-check-ins',
+      queryParameters: const {'include_deleted': 1, 'per_page': 100},
+    );
+    final items = response.data?['data'];
+    if (items is List) {
+      for (final raw in items) {
+        if (raw is! Map<String, dynamic>) continue;
+        final remote = _dailyCheckInFromRemote(raw);
+        final local = await store.findById(remote.id);
+        if (_shouldAcceptRemote(
+          localSyncStatus: local?.syncStatus,
+          localUpdatedAt: local?.updatedAt,
+          remoteUpdatedAt: remote.updatedAt,
+        )) {
+          await store.upsertCheckIn(remote);
+        }
+      }
+    }
+  }
+
+  UserGoal _userGoalFromRemote(Map<String, dynamic> json) {
+    final nowUtc = DateTime.now().toUtc();
+    return UserGoal(
+      dailyMaxStandardDrinks:
+          (json['daily_max_standard_drinks'] as num?)?.toDouble(),
+      weeklyMaxStandardDrinks:
+          (json['weekly_max_standard_drinks'] as num?)?.toDouble(),
+      weeklyAlcoholFreeDaysTarget:
+          (json['weekly_alcohol_free_days_target'] as num?)?.toInt() ?? 2,
+      isPaused: (json['is_paused'] as bool?) ?? false,
+      pausedAt: json['paused_at'] is String
+          ? DateTime.parse(json['paused_at'] as String).toUtc()
+          : null,
+      syncStatus: 'synced',
+      updatedAt: json['updated_at'] is String
+          ? DateTime.parse(json['updated_at'] as String).toUtc()
+          : nowUtc,
+    );
+  }
+
+  DailyCheckIn _dailyCheckInFromRemote(Map<String, dynamic> json) {
+    final nowUtc = DateTime.now().toUtc();
+    return DailyCheckIn(
+      id: json['id'] as String,
+      checkInDate: json['check_in_date'] as String,
+      mood: (json['mood'] as num).toInt(),
+      stressLevel: (json['stress_level'] as num).toInt(),
+      energyLevel: (json['energy_level'] as num).toInt(),
+      anxietyLevel: (json['anxiety_level'] as num).toInt(),
+      isAlcoholFreeDay: (json['is_alcohol_free_day'] as bool?) ?? false,
+      note: json['note'] as String?,
+      syncStatus: 'synced',
+      isDeleted: json['deleted_at'] != null,
+      createdAt: json['created_at'] is String
+          ? DateTime.parse(json['created_at'] as String).toUtc()
+          : nowUtc,
+      updatedAt: json['updated_at'] is String
+          ? DateTime.parse(json['updated_at'] as String).toUtc()
+          : nowUtc,
+    );
+  }
 }
 
 final syncServiceProvider = Provider<SyncService>((ref) {
@@ -357,5 +508,7 @@ final syncServiceProvider = Provider<SyncService>((ref) {
     drinkLogStore: ref.watch(drinkLogLocalStoreProvider),
     sleepStore: ref.watch(sleepLocalStoreProvider),
     heartRateStore: ref.watch(heartRateLocalStoreProvider),
+    goalStore: ref.watch(goalLocalStoreProvider),
+    checkInStore: ref.watch(checkInLocalStoreProvider),
   );
 });

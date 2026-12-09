@@ -3,8 +3,10 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\DailyCheckInController;
 use App\Http\Controllers\Api\V1\DataExportController;
 use App\Http\Controllers\Api\V1\DrinkLogController;
+use App\Http\Controllers\Api\V1\GoalController;
 use App\Http\Controllers\Api\V1\HeartRateRecordController;
 use App\Http\Controllers\Api\V1\ProfileAvatarController;
 use App\Http\Controllers\Api\V1\SleepRecordController;
@@ -31,8 +33,11 @@ Route::prefix('v1')->group(function (): void {
         Route::post('/profile/avatar', [ProfileAvatarController::class, 'store']);
         Route::delete('/profile/avatar', [ProfileAvatarController::class, 'destroy']);
         Route::get('/export', [DataExportController::class, 'show']);
+        Route::get('/goals', [GoalController::class, 'show']);
+        Route::put('/goals', [GoalController::class, 'upsert']);
         Route::apiResource('drink-logs', DrinkLogController::class);
         Route::apiResource('sleep-records', SleepRecordController::class);
         Route::apiResource('heart-rate-records', HeartRateRecordController::class);
+        Route::apiResource('daily-check-ins', DailyCheckInController::class);
     });
 });

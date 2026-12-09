@@ -100,6 +100,30 @@ class AuthRepository {
     }
   }
 
+  Future<AuthUser> updatePreferences({
+    required String name,
+    required String timezone,
+    required double? standardDrinkG,
+  }) async {
+    try {
+      final response = await dio.patch<Map<String, dynamic>>(
+        '/auth/preferences',
+        data: {
+          'name': name.trim(),
+          'timezone': timezone.trim(),
+          'standard_drink_g': standardDrinkG,
+        },
+      );
+      final userJson = response.data?['user'];
+      if (userJson is! Map<String, dynamic>) {
+        throw const ApiException(message: 'Unexpected user profile response.');
+      }
+      return AuthUser.fromJson(userJson);
+    } on DioException catch (error) {
+      throw ApiException.fromDioException(error);
+    }
+  }
+
   /// Revokes the active device token on the server and always clears local
   /// secure storage so the device is signed out cleanly.
   Future<void> logout() async {

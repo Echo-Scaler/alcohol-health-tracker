@@ -8,7 +8,7 @@ import 'package:sqflite/sqflite.dart';
 /// stores records offline and tracks `sync_status` for REST API sync.
 class AppDatabase {
   static const String _databaseName = 'alcohol_health_tracker.db';
-  static const int _databaseVersion = 2;
+  static const int _databaseVersion = 3;
 
   Database? _db;
 
@@ -26,11 +26,15 @@ class AppDatabase {
         await _createDrinkLogsTable(db);
         await _createSleepRecordsTable(db);
         await _createHeartRateRecordsTable(db);
+        await _createAppPreferencesTable(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) {
           await _createSleepRecordsTable(db);
           await _createHeartRateRecordsTable(db);
+        }
+        if (oldVersion < 3) {
+          await _createAppPreferencesTable(db);
         }
       },
     );
@@ -102,6 +106,15 @@ class AppDatabase {
     await db.execute('''
       CREATE INDEX IF NOT EXISTS idx_heart_rate_records_active_measured
       ON heart_rate_records (is_deleted, measured_at DESC)
+    ''');
+  }
+
+  Future<void> _createAppPreferencesTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS app_preferences (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      )
     ''');
   }
 

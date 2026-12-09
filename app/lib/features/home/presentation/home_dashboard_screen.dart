@@ -56,6 +56,8 @@ class HomeDashboardScreen extends ConsumerWidget {
             ),
             Text(
               'Personal Alcohol & Health Log',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),

@@ -127,6 +127,30 @@ class AuthController extends Notifier<AuthState> {
     }
   }
 
+  Future<String?> updatePreferences({
+    required String name,
+    required String timezone,
+    required double? standardDrinkG,
+  }) async {
+    try {
+      final updatedUser =
+          await ref.read(authRepositoryProvider).updatePreferences(
+                name: name,
+                timezone: timezone,
+                standardDrinkG: standardDrinkG,
+              );
+      if (!ref.mounted) {
+        return null;
+      }
+      state = AuthState.authenticated(updatedUser);
+      return null;
+    } on ApiException catch (error) {
+      return error.message;
+    } catch (_) {
+      return 'Unable to update preferences. Please try again.';
+    }
+  }
+
   Future<void> logout() async {
     state = state.copyWith(isSubmitting: true, clearError: true);
 

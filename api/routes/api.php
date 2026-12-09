@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\DataExportController;
 use App\Http\Controllers\Api\V1\DrinkLogController;
 use App\Http\Controllers\Api\V1\HeartRateRecordController;
+use App\Http\Controllers\Api\V1\ProfileAvatarController;
 use App\Http\Controllers\Api\V1\SleepRecordController;
 use Illuminate\Support\Facades\Route;
 
@@ -26,6 +27,9 @@ Route::prefix('v1')->group(function (): void {
     });
 
     Route::middleware('auth:sanctum')->group(function (): void {
+        Route::patch('/profile', [AuthController::class, 'updatePreferences']);
+        Route::post('/profile/avatar', [ProfileAvatarController::class, 'store']);
+        Route::delete('/profile/avatar', [ProfileAvatarController::class, 'destroy']);
         Route::get('/export', [DataExportController::class, 'show']);
         Route::apiResource('drink-logs', DrinkLogController::class);
         Route::apiResource('sleep-records', SleepRecordController::class);

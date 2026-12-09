@@ -28,6 +28,12 @@ class UpdateDrinkLogRequest extends FormRequest
                 'category' => strtolower(trim($this->input('category'))),
             ]);
         }
+
+        if (is_string($this->input('unit_label'))) {
+            $this->merge([
+                'unit_label' => strtolower(trim($this->input('unit_label'))),
+            ]);
+        }
     }
 
     /**
@@ -39,6 +45,8 @@ class UpdateDrinkLogRequest extends FormRequest
             'drink_name' => ['sometimes', 'required', 'string', 'max:100'],
             'category' => ['sometimes', 'string', Rule::in(DrinkLog::CATEGORIES)],
             'volume_ml' => ['sometimes', 'required', 'integer', 'min:1', 'max:5000'],
+            'quantity' => ['sometimes', 'required', 'integer', 'min:1', 'max:50'],
+            'unit_label' => ['sometimes', 'required', 'string', Rule::in(DrinkLog::UNIT_LABELS)],
             'abv_percent' => ['sometimes', 'required', 'numeric', 'min:0', 'max:100'],
             'consumed_at' => ['sometimes', 'required', 'date'],
             'note' => ['sometimes', 'nullable', 'string', 'max:500'],

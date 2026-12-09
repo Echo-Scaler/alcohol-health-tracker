@@ -33,6 +33,8 @@ class DrinkLogResource extends JsonResource
             'drink_name' => $this->drink_name,
             'category' => $this->category,
             'volume_ml' => (int) $this->volume_ml,
+            'quantity' => (int) ($this->quantity ?? 1),
+            'unit_label' => (string) ($this->unit_label ?? 'serving'),
             'abv_percent' => (float) $this->abv_percent,
             'pure_alcohol_g' => $pureAlcoholGrams,
             'standard_drinks' => $calculator->calculateStandardDrinks($pureAlcoholGrams, $unitGrams),

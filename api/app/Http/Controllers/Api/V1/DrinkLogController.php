@@ -69,14 +69,18 @@ class DrinkLogController extends Controller
 
         $validated = $request->validated();
         $volumeMl = (int) $validated['volume_ml'];
+        $quantity = isset($validated['quantity']) ? (int) $validated['quantity'] : 1;
+        $unitLabel = isset($validated['unit_label']) ? (string) $validated['unit_label'] : 'serving';
         $abvPercent = (float) $validated['abv_percent'];
-        $pureAlcoholGrams = $this->calculator->calculatePureAlcoholGrams($volumeMl, $abvPercent);
+        $pureAlcoholGrams = $this->calculator->calculatePureAlcoholGrams($volumeMl, $abvPercent, $quantity);
 
         $attributes = [
             'user_id' => $request->user()->id,
             'drink_name' => $validated['drink_name'],
             'category' => $validated['category'] ?? 'other',
             'volume_ml' => $volumeMl,
+            'quantity' => $quantity,
+            'unit_label' => $unitLabel,
             'abv_percent' => $abvPercent,
             'pure_alcohol_g' => $pureAlcoholGrams,
             'consumed_at' => Carbon::parse((string) $validated['consumed_at'])->utc(),
@@ -111,17 +115,26 @@ class DrinkLogController extends Controller
             ? (int) $validated['volume_ml']
             : (int) $drinkLog->volume_ml;
 
+        $quantity = isset($validated['quantity'])
+            ? (int) $validated['quantity']
+            : (int) ($drinkLog->quantity ?? 1);
+
         $abvPercent = isset($validated['abv_percent'])
             ? (float) $validated['abv_percent']
             : (float) $drinkLog->abv_percent;
 
-        $pureAlcoholGrams = $this->calculator->calculatePureAlcoholGrams($volumeMl, $abvPercent);
+        $pureAlcoholGrams = $this->calculator->calculatePureAlcoholGrams($volumeMl, $abvPercent, $quantity);
 
         $updateData = [
             'volume_ml' => $volumeMl,
+            'quantity' => $quantity,
             'abv_percent' => $abvPercent,
             'pure_alcohol_g' => $pureAlcoholGrams,
         ];
+
+        if (array_key_exists('unit_label', $validated)) {
+            $updateData['unit_label'] = $validated['unit_label'];
+        }
 
         if (array_key_exists('drink_name', $validated)) {
             $updateData['drink_name'] = $validated['drink_name'];

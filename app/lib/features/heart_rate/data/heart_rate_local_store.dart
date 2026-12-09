@@ -1,5 +1,6 @@
 import 'package:alcohol_health_app/core/database/app_database.dart';
 import 'package:alcohol_health_app/features/heart_rate/domain/heart_rate_record.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -85,7 +86,49 @@ class SqfliteHeartRateLocalStore implements HeartRateLocalStore {
   }
 }
 
+class _MemoryHeartRateLocalStore implements HeartRateLocalStore {
+  final Map<String, HeartRateRecord> _items = {};
+
+  @override
+  Future<List<HeartRateRecord>> fetchActiveRecords() async {
+    return _items.values.where((r) => !r.isDeleted).toList()
+      ..sort((a, b) => b.measuredAt.compareTo(a.measuredAt));
+  }
+
+  @override
+  Future<List<HeartRateRecord>> fetchPendingRecords() async {
+    return _items.values.where((r) => r.syncStatus == 'pending').toList()
+      ..sort((a, b) => a.updatedAt.compareTo(b.updatedAt));
+  }
+
+  @override
+  Future<HeartRateRecord?> findById(String id) async => _items[id];
+
+  @override
+  Future<void> upsertRecord(HeartRateRecord record) async {
+    _items[record.id] = record;
+  }
+
+  @override
+  Future<void> markDeleted({
+    required String id,
+    required DateTime updatedAtUtc,
+  }) async {
+    final existing = _items[id];
+    if (existing != null) {
+      _items[id] = existing.copyWith(
+        isDeleted: true,
+        syncStatus: 'pending',
+        updatedAt: updatedAtUtc.toUtc(),
+      );
+    }
+  }
+}
+
 final heartRateLocalStoreProvider = Provider<HeartRateLocalStore>((ref) {
+  if (kIsWeb) {
+    return _MemoryHeartRateLocalStore();
+  }
   return SqfliteHeartRateLocalStore(
     database: ref.watch(appDatabaseProvider),
   );

@@ -13,6 +13,8 @@ class DrinkLogController extends AsyncNotifier<List<DrinkLog>> {
     required String category,
     required int volumeMl,
     required double abvPercent,
+    int quantity = 1,
+    String unitLabel = 'serving',
     DateTime? consumedAt,
     String? note,
   }) async {
@@ -21,10 +23,44 @@ class DrinkLogController extends AsyncNotifier<List<DrinkLog>> {
       drinkName: drinkName,
       category: category,
       volumeMl: volumeMl,
+      quantity: quantity,
+      unitLabel: unitLabel,
       abvPercent: abvPercent,
       consumedAt: consumedAt,
       note: note,
     );
+    await _reload();
+    return created;
+  }
+
+  Future<List<DrinkLog>> addMultipleDrinks(
+    List<({
+      String drinkName,
+      String category,
+      int volumeMl,
+      int quantity,
+      String unitLabel,
+      double abvPercent,
+      String? note,
+    })> items,
+  ) async {
+    final repo = ref.read(drinkLogRepositoryProvider);
+    final nowUtc = DateTime.now().toUtc();
+    final created = <DrinkLog>[];
+    for (final item in items) {
+      created.add(
+        await repo.addLog(
+          drinkName: item.drinkName,
+          category: item.category,
+          volumeMl: item.volumeMl,
+          quantity: item.quantity,
+          unitLabel: item.unitLabel,
+          abvPercent: item.abvPercent,
+          consumedAt: nowUtc,
+          note: item.note,
+        ),
+      );
+    }
     await _reload();
     return created;
   }
@@ -35,6 +71,8 @@ class DrinkLogController extends AsyncNotifier<List<DrinkLog>> {
     required String category,
     required int volumeMl,
     required double abvPercent,
+    int? quantity,
+    String? unitLabel,
     DateTime? consumedAt,
     String? note,
   }) async {
@@ -44,6 +82,8 @@ class DrinkLogController extends AsyncNotifier<List<DrinkLog>> {
       drinkName: drinkName,
       category: category,
       volumeMl: volumeMl,
+      quantity: quantity,
+      unitLabel: unitLabel,
       abvPercent: abvPercent,
       consumedAt: consumedAt,
       note: note,

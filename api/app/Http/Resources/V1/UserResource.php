@@ -22,6 +22,8 @@ class UserResource extends JsonResource
             'id' => $this->id,
             'name' => $this->name,
             'email' => $this->email,
+            'age' => $this->age !== null ? (int) $this->age : null,
+            'avatar_url' => $this->avatarUrl(),
             'timezone' => $this->timezone ?? 'UTC',
             'standard_drink_g' => $this->standard_drink_g !== null ? (float) $this->standard_drink_g : null,
             'effective_standard_drink_g' => $this->effectiveStandardDrinkGrams(),

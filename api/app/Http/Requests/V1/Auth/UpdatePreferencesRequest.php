@@ -35,6 +35,7 @@ class UpdatePreferencesRequest extends FormRequest
     {
         return [
             'name' => ['sometimes', 'required', 'string', 'min:1', 'max:100'],
+            'age' => ['sometimes', 'nullable', 'integer', 'min:18', 'max:120'],
             'timezone' => ['sometimes', 'required', 'string', 'timezone:all'],
             'standard_drink_g' => ['sometimes', 'nullable', 'numeric', 'min:5', 'max:25'],
         ];

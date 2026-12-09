@@ -3,6 +3,7 @@ import 'package:alcohol_health_app/core/theme/app_theme.dart';
 import 'package:alcohol_health_app/core/utils/alcohol_calculator.dart';
 import 'package:alcohol_health_app/core/widgets/bento_surface.dart';
 import 'package:alcohol_health_app/features/auth/presentation/auth_controller.dart';
+import 'package:alcohol_health_app/features/demo/demo_data_seeder.dart';
 import 'package:alcohol_health_app/features/drink_log/data/drink_log_repository.dart';
 import 'package:alcohol_health_app/features/drink_log/presentation/drink_log_controller.dart';
 import 'package:alcohol_health_app/features/drink_log/presentation/widgets/quick_add_drink_sheet.dart';
@@ -12,8 +13,12 @@ import 'package:alcohol_health_app/features/home/presentation/widgets/alcohol_he
 import 'package:alcohol_health_app/features/home/presentation/widgets/health_bento_row.dart';
 import 'package:alcohol_health_app/features/home/presentation/widgets/home_dashboard_skeleton.dart';
 import 'package:alcohol_health_app/features/home/presentation/widgets/today_drink_list_section.dart';
+import 'package:alcohol_health_app/features/insights/domain/health_insights_analyzer.dart';
+import 'package:alcohol_health_app/features/insights/presentation/widgets/personal_insights_bento_card.dart';
+import 'package:alcohol_health_app/features/sleep/domain/sleep_record.dart';
 import 'package:alcohol_health_app/features/sleep/presentation/sleep_controller.dart';
 import 'package:alcohol_health_app/features/sleep/presentation/widgets/quick_add_sleep_sheet.dart';
+import 'package:alcohol_health_app/features/heart_rate/domain/heart_rate_record.dart';
 import 'package:alcohol_health_app/features/sync/presentation/sync_controller.dart';
 import 'package:alcohol_health_app/features/sync/presentation/widgets/sync_status_pill.dart';
 import 'package:flutter/material.dart';
@@ -61,25 +66,56 @@ class HomeDashboardScreen extends ConsumerWidget {
       orElse: () => null,
     );
 
+    final initialLetter = (user?.name.trim().isNotEmpty ?? false)
+        ? user!.name.trim().substring(0, 1).toUpperCase()
+        : 'H';
+
     return Scaffold(
       appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        title: Row(
           children: [
-            Text(
-              user != null ? 'Hello, ${user.name}' : 'Health Overview',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
+            CircleAvatar(
+              key: const Key('home_user_avatar'),
+              radius: 18,
+              backgroundColor: AppColors.primaryBotanical.withValues(alpha: 0.14),
+              backgroundImage: user?.avatarUrl != null
+                  ? NetworkImage(user!.avatarUrl!)
+                  : null,
+              child: user?.avatarUrl == null
+                  ? Text(
+                      initialLetter,
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: AppColors.primaryBotanical,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    )
+                  : null,
             ),
-            Text(
-              'Personal Alcohol & Health Log',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    user != null ? 'Hello, ${user.name}' : 'Health Overview',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Text(
+                    user?.age != null
+                        ? 'Age ${user!.age} · Personal Wellness Log'
+                        : 'Personal Alcohol & Health Log',
+                    key: const Key('home_header_subtitle'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -114,7 +150,7 @@ class HomeDashboardScreen extends ConsumerWidget {
               AppSpacing.md,
               AppSpacing.sm,
               AppSpacing.md,
-              AppSpacing.dockClearance + 56,
+              AppSpacing.dockClearance + 96,
             ),
           child: Center(
             child: ConstrainedBox(
@@ -192,6 +228,17 @@ class HomeDashboardScreen extends ConsumerWidget {
                         onHeartRateTap: () =>
                             showQuickAddHeartRateSheet(context),
                       ),
+                      const SizedBox(height: AppSpacing.md),
+                      PersonalInsightsBentoCard(
+                        insights: HealthInsightsAnalyzer.analyze(
+                          drinkLogs: allLogs,
+                          sleepRecords:
+                              sleepAsync.asData?.value ?? const <SleepRecord>[],
+                          heartRateRecords: heartRateAsync.asData?.value ??
+                              const <HeartRateRecord>[],
+                          standardDrinkUnitGrams: standardDrinkUnit,
+                        ),
+                      ),
                       const SizedBox(height: AppSpacing.lg),
                       TodayDrinkListSection(
                         drinks: todayDrinks,
@@ -205,6 +252,19 @@ class HomeDashboardScreen extends ConsumerWidget {
                           existingLog: drink,
                         ),
                       ),
+                      if (allLogs.isEmpty &&
+                          latestSleep == null &&
+                          latestHeartRate == null) ...[
+                        const SizedBox(height: AppSpacing.md),
+                        OutlinedButton.icon(
+                          key: const Key('home_load_demo_data_button'),
+                          onPressed: () => ref
+                              .read(demoDataSeederProvider)
+                              .loadSevenDayDemoData(),
+                          icon: const Icon(Icons.auto_graph_rounded, size: 18),
+                          label: const Text('Load 7-Day Demo Data'),
+                        ),
+                      ],
                       const SizedBox(height: AppSpacing.lg),
                       Text(
                         'Personal tracking summary only — not medical advice or a safety verdict.',

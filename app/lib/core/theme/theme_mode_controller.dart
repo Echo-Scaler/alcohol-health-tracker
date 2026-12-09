@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:alcohol_health_app/core/database/app_database.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sqflite/sqflite.dart';
@@ -60,7 +61,22 @@ class SqliteThemePreferenceStore implements ThemePreferenceStore {
   }
 }
 
+class _MemoryThemePreferenceStore implements ThemePreferenceStore {
+  ThemeMode? _mode;
+
+  @override
+  Future<ThemeMode?> readThemeMode() async => _mode;
+
+  @override
+  Future<void> saveThemeMode(ThemeMode mode) async {
+    _mode = mode;
+  }
+}
+
 final themePreferenceStoreProvider = Provider<ThemePreferenceStore>((ref) {
+  if (kIsWeb) {
+    return _MemoryThemePreferenceStore();
+  }
   return SqliteThemePreferenceStore(
     database: ref.watch(appDatabaseProvider),
   );

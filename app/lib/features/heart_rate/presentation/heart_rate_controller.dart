@@ -23,6 +23,23 @@ class HeartRateController extends AsyncNotifier<List<HeartRateRecord>> {
     return created;
   }
 
+  Future<HeartRateRecord> updateHeartRate({
+    required HeartRateRecord existing,
+    required int bpm,
+    required String context,
+    String? note,
+  }) async {
+    final repo = ref.read(heartRateRepositoryProvider);
+    final updated = await repo.updateRecord(
+      existing: existing,
+      bpm: bpm,
+      context: context,
+      note: note,
+    );
+    await refresh();
+    return updated;
+  }
+
   Future<void> deleteHeartRate(String id) async {
     await ref.read(heartRateRepositoryProvider).softDeleteRecord(id);
     await refresh();

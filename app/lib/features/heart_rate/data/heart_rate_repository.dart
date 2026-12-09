@@ -48,6 +48,35 @@ class HeartRateRepository {
     return record;
   }
 
+  Future<HeartRateRecord> updateRecord({
+    required HeartRateRecord existing,
+    required int bpm,
+    required String context,
+    String? note,
+  }) async {
+    if (bpm < 30 || bpm > 250) {
+      throw ArgumentError.value(bpm, 'bpm', 'BPM must be between 30 and 250.');
+    }
+    if (!HeartRateContexts.all.contains(context)) {
+      throw ArgumentError.value(context, 'context', 'Invalid context.');
+    }
+
+    final nowUtc = DateTime.now().toUtc();
+    final trimmedNote = note?.trim();
+
+    final updated = existing.copyWith(
+      bpm: bpm,
+      context: context,
+      note: (trimmedNote == null || trimmedNote.isEmpty) ? null : trimmedNote,
+      clearNote: trimmedNote == null || trimmedNote.isEmpty,
+      syncStatus: 'pending',
+      updatedAt: nowUtc,
+    );
+
+    await localStore.upsertRecord(updated);
+    return updated;
+  }
+
   Future<void> softDeleteRecord(String id) {
     return localStore.markDeleted(
       id: id,

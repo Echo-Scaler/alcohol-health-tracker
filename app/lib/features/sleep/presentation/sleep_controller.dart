@@ -23,6 +23,23 @@ class SleepController extends AsyncNotifier<List<SleepRecord>> {
     return created;
   }
 
+  Future<SleepRecord> updateSleep({
+    required SleepRecord existing,
+    required int durationMinutes,
+    int? qualityRating,
+    String? note,
+  }) async {
+    final repo = ref.read(sleepRepositoryProvider);
+    final updated = await repo.updateRecord(
+      existing: existing,
+      durationMinutes: durationMinutes,
+      qualityRating: qualityRating,
+      note: note,
+    );
+    await refresh();
+    return updated;
+  }
+
   Future<void> deleteSleep(String id) async {
     await ref.read(sleepRepositoryProvider).softDeleteRecord(id);
     await refresh();

@@ -5,18 +5,23 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-Future<void> showQuickAddSleepSheet(BuildContext context) {
+Future<void> showQuickAddSleepSheet(
+  BuildContext context, {
+  SleepRecord? existingRecord,
+}) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
-    builder: (context) => const QuickAddSleepSheet(),
+    builder: (context) => QuickAddSleepSheet(existingRecord: existingRecord),
   );
 }
 
 class QuickAddSleepSheet extends ConsumerStatefulWidget {
-  const QuickAddSleepSheet({super.key});
+  const QuickAddSleepSheet({super.key, this.existingRecord});
+
+  final SleepRecord? existingRecord;
 
   @override
   ConsumerState<QuickAddSleepSheet> createState() => _QuickAddSleepSheetState();
@@ -32,6 +37,21 @@ class _QuickAddSleepSheetState extends ConsumerState<QuickAddSleepSheet> {
   int? _qualityRating = 4;
   bool _isSaving = false;
   String? _submitError;
+
+  bool get _isEditing => widget.existingRecord != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final existing = widget.existingRecord;
+    if (existing != null) {
+      _hoursController.text = (existing.durationMinutes ~/ 60).toString();
+      _minutesController.text = (existing.durationMinutes % 60).toString();
+      _qualityRating = existing.qualityRating;
+      _noteController.text = existing.note ?? '';
+      _selectedPresetId = null;
+    }
+  }
 
   @override
   void dispose() {
@@ -87,11 +107,21 @@ class _QuickAddSleepSheetState extends ConsumerState<QuickAddSleepSheet> {
     });
 
     try {
-      await ref.read(sleepControllerProvider.notifier).addSleep(
-            durationMinutes: totalMinutes,
-            qualityRating: _qualityRating,
-            note: _noteController.text,
-          );
+      final existing = widget.existingRecord;
+      if (existing != null) {
+        await ref.read(sleepControllerProvider.notifier).updateSleep(
+              existing: existing,
+              durationMinutes: totalMinutes,
+              qualityRating: _qualityRating,
+              note: _noteController.text,
+            );
+      } else {
+        await ref.read(sleepControllerProvider.notifier).addSleep(
+              durationMinutes: totalMinutes,
+              qualityRating: _qualityRating,
+              note: _noteController.text,
+            );
+      }
       HapticFeedback.lightImpact();
       if (mounted) {
         Navigator.of(context).pop();
@@ -103,6 +133,34 @@ class _QuickAddSleepSheetState extends ConsumerState<QuickAddSleepSheet> {
       setState(() {
         _isSaving = false;
         _submitError = 'Unable to save sleep record. Please try again.';
+      });
+    }
+  }
+
+  Future<void> _delete() async {
+    final existing = widget.existingRecord;
+    if (existing == null) {
+      return;
+    }
+
+    setState(() {
+      _isSaving = true;
+      _submitError = null;
+    });
+
+    try {
+      await ref.read(sleepControllerProvider.notifier).deleteSleep(existing.id);
+      HapticFeedback.mediumImpact();
+      if (mounted) {
+        Navigator.of(context).pop();
+      }
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _isSaving = false;
+        _submitError = 'Unable to delete sleep record. Please try again.';
       });
     }
   }
@@ -144,7 +202,7 @@ class _QuickAddSleepSheetState extends ConsumerState<QuickAddSleepSheet> {
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
                     child: Text(
-                      'Log Sleep',
+                      _isEditing ? 'Edit Sleep' : 'Log Sleep',
                       style: theme.textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
@@ -316,8 +374,23 @@ class _QuickAddSleepSheetState extends ConsumerState<QuickAddSleepSheet> {
                         height: 20,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Text('Save Sleep'),
+                    : Text(_isEditing ? 'Save Changes' : 'Save Sleep'),
               ),
+              if (_isEditing) ...[
+                const SizedBox(height: AppSpacing.sm),
+                OutlinedButton.icon(
+                  key: const Key('delete_sleep_button'),
+                  onPressed: _isSaving ? null : _delete,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: theme.colorScheme.error,
+                    side: BorderSide(
+                      color: theme.colorScheme.error.withValues(alpha: 0.4),
+                    ),
+                  ),
+                  icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                  label: const Text('Delete Sleep Record'),
+                ),
+              ],
             ],
           ),
         ),

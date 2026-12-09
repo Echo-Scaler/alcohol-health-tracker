@@ -1,5 +1,6 @@
 import 'package:alcohol_health_app/core/database/app_database.dart';
 import 'package:alcohol_health_app/features/drink_log/domain/drink_log.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -86,7 +87,49 @@ class SqfliteDrinkLogLocalStore implements DrinkLogLocalStore {
   }
 }
 
+class _MemoryDrinkLogLocalStore implements DrinkLogLocalStore {
+  final Map<String, DrinkLog> _items = {};
+
+  @override
+  Future<List<DrinkLog>> fetchActiveLogs() async {
+    return _items.values.where((l) => !l.isDeleted).toList()
+      ..sort((a, b) => b.consumedAt.compareTo(a.consumedAt));
+  }
+
+  @override
+  Future<List<DrinkLog>> fetchPendingLogs() async {
+    return _items.values.where((l) => l.syncStatus == 'pending').toList()
+      ..sort((a, b) => a.updatedAt.compareTo(b.updatedAt));
+  }
+
+  @override
+  Future<DrinkLog?> findById(String id) async => _items[id];
+
+  @override
+  Future<void> upsertLog(DrinkLog log) async {
+    _items[log.id] = log;
+  }
+
+  @override
+  Future<void> markDeleted({
+    required String id,
+    required DateTime updatedAtUtc,
+  }) async {
+    final existing = _items[id];
+    if (existing != null) {
+      _items[id] = existing.copyWith(
+        isDeleted: true,
+        syncStatus: 'pending',
+        updatedAt: updatedAtUtc.toUtc(),
+      );
+    }
+  }
+}
+
 final drinkLogLocalStoreProvider = Provider<DrinkLogLocalStore>((ref) {
+  if (kIsWeb) {
+    return _MemoryDrinkLogLocalStore();
+  }
   return SqfliteDrinkLogLocalStore(
     database: ref.watch(appDatabaseProvider),
   );

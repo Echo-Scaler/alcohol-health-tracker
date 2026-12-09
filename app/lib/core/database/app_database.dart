@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
@@ -159,7 +160,15 @@ final appDatabaseProvider = Provider<AppDatabase>((ref) {
   return database;
 });
 
+class _NoOpLocalDataClearer implements LocalDataClearer {
+  @override
+  Future<void> clearAllHealthData() async {}
+}
+
 final localDataClearerProvider = Provider<LocalDataClearer>((ref) {
+  if (kIsWeb) {
+    return _NoOpLocalDataClearer();
+  }
   return SqliteLocalDataClearer(
     database: ref.watch(appDatabaseProvider),
   );

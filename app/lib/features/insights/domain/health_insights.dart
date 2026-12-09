@@ -1,44 +1,63 @@
-/// Objective personal tracking insights derived strictly from the user's own
-/// logged drinks, sleep sessions, and heart rate readings.
-///
-/// Contains zero medical scores, diagnoses, or "safe/unsafe" verdicts.
-class HealthInsights {
-  const HealthInsights({
-    required this.todayPureAlcoholGrams,
-    required this.todayStandardDrinks,
-    required this.todayHydrationMl,
-    required this.alcoholFreeStreakDays,
+/// Dynamic daily snapshot for the user's current local calendar day.
+class DailyInsightSnapshot {
+  const DailyInsightSnapshot({
+    required this.pureAlcoholGrams,
+    required this.standardDrinks,
+    required this.drinkCount,
+    required this.hydrationReminderMl,
+    required this.isHydrationCapped,
+    required this.explanation,
+    this.sleepMinutes,
+    this.latestHeartRateBpm,
+    this.latestHeartRateContext,
+  });
+
+  final double pureAlcoholGrams;
+  final double standardDrinks;
+  final int drinkCount;
+
+  /// Safe non-medical hydration habit reminder (250 ml / std drink, capped at 1,500 ml).
+  final int hydrationReminderMl;
+  final bool isHydrationCapped;
+  final int? sleepMinutes;
+  final int? latestHeartRateBpm;
+  final String? latestHeartRateContext;
+  final String explanation;
+}
+
+/// Dynamic 7-day weekly overview with progressive Sleep & Heart Rate comparisons.
+class WeeklyInsightSnapshot {
+  const WeeklyInsightSnapshot({
+    required this.totalPureAlcoholGrams,
+    required this.totalStandardDrinks,
+    required this.alcoholFreeDays,
+    required this.drinkLogCount,
     required this.drinkNightSleepCount,
     required this.alcoholFreeSleepCount,
     required this.lateNightDrinkCount,
+    required this.explanation,
+    this.avgSleepMinutes,
     this.avgSleepAfterDrinkMinutes,
     this.avgSleepAlcoholFreeMinutes,
+    this.avgHeartRateBpm,
     this.avgRestingBaselineBpm,
     this.avgPostDrinkBpm,
   });
 
-  final double todayPureAlcoholGrams;
-  final double todayStandardDrinks;
-
-  /// Non-medical general hydration habit reference: ~250 ml per standard drink.
-  final int todayHydrationMl;
-
-  /// Consecutive local calendar days with 0g pure alcohol logged.
-  final int alcoholFreeStreakDays;
-
+  final double totalPureAlcoholGrams;
+  final double totalStandardDrinks;
+  final int alcoholFreeDays;
+  final int drinkLogCount;
+  final int? avgSleepMinutes;
   final int? avgSleepAfterDrinkMinutes;
   final int? avgSleepAlcoholFreeMinutes;
   final int drinkNightSleepCount;
   final int alcoholFreeSleepCount;
-
-  /// Drinks logged within 3 hours before a recorded sleep start time.
   final int lateNightDrinkCount;
-
-  /// Average BPM for `resting` and `waking` context readings.
+  final int? avgHeartRateBpm;
   final int? avgRestingBaselineBpm;
-
-  /// Average BPM for `post_drink` context readings.
   final int? avgPostDrinkBpm;
+  final String explanation;
 
   int? get sleepDeltaMinutes {
     if (avgSleepAfterDrinkMinutes == null ||
@@ -60,6 +79,42 @@ class HealthInsights {
 
   bool get hasHeartRateComparison =>
       avgRestingBaselineBpm != null && avgPostDrinkBpm != null;
+}
+
+/// Objective personal tracking insights derived strictly from the user's own
+/// logged drinks, sleep sessions, and heart rate readings.
+///
+/// Contains zero medical scores, diagnoses, or "safe/unsafe" verdicts.
+class HealthInsights {
+  const HealthInsights({
+    required this.daily,
+    required this.weekly,
+    required this.alcoholFreeStreakDays,
+    required this.standardDrinkUnitGrams,
+  });
+
+  final DailyInsightSnapshot daily;
+  final WeeklyInsightSnapshot weekly;
+
+  /// Consecutive local calendar days with 0g pure alcohol logged.
+  final int alcoholFreeStreakDays;
+  final double standardDrinkUnitGrams;
+
+  // Backward-compatible convenience getters
+  double get todayPureAlcoholGrams => daily.pureAlcoholGrams;
+  double get todayStandardDrinks => daily.standardDrinks;
+  int get todayHydrationMl => daily.hydrationReminderMl;
+  int? get avgSleepAfterDrinkMinutes => weekly.avgSleepAfterDrinkMinutes;
+  int? get avgSleepAlcoholFreeMinutes => weekly.avgSleepAlcoholFreeMinutes;
+  int get drinkNightSleepCount => weekly.drinkNightSleepCount;
+  int get alcoholFreeSleepCount => weekly.alcoholFreeSleepCount;
+  int get lateNightDrinkCount => weekly.lateNightDrinkCount;
+  int? get avgRestingBaselineBpm => weekly.avgRestingBaselineBpm;
+  int? get avgPostDrinkBpm => weekly.avgPostDrinkBpm;
+  int? get sleepDeltaMinutes => weekly.sleepDeltaMinutes;
+  int? get heartRateDeltaBpm => weekly.heartRateDeltaBpm;
+  bool get hasSleepComparison => weekly.hasSleepComparison;
+  bool get hasHeartRateComparison => weekly.hasHeartRateComparison;
 
   static String formatMinutes(int? minutes) {
     if (minutes == null) {

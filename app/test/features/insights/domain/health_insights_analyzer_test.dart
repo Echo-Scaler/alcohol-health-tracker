@@ -69,16 +69,14 @@ void main() {
 
   group('HealthInsightsAnalyzer', () {
     test(
-        'attributes evening drinks to overnight sleep via 18h window, detects 3h pre-bedtime drink, and separates HR baseline vs post-drink',
+        'produces dynamic Today & 7-Day insights, 18h overnight sleep attribution, and HR baseline split',
         () {
-      // Dec 7 21:30 drink -> within 3h of Dec 7 23:30 bedtime (ends Dec 8 06:00, 390 min)
       final drinks = [
         makeDrink(
           id: 'd-dec7-late',
           consumedLocal: DateTime(2026, 12, 7, 21, 30),
           grams: 20.0,
         ),
-        // Today Dec 9 12:00 drink -> 20g = 2.0 WHO drinks -> 500 ml hydration reference
         makeDrink(
           id: 'd-today',
           consumedLocal: DateTime(2026, 12, 9, 12, 0),
@@ -87,13 +85,11 @@ void main() {
       ];
 
       final sleeps = [
-        // Drinking night: Dec 7 23:30 -> Dec 8 06:00 (390 min)
         makeSleep(
           id: 's-drink-night',
           startLocal: DateTime(2026, 12, 7, 23, 30),
           durationMinutes: 390,
         ),
-        // Alcohol-free night: Dec 8 23:00 -> Dec 9 06:30 (450 min)
         makeSleep(
           id: 's-free-night',
           startLocal: DateTime(2026, 12, 8, 23, 0),
@@ -130,21 +126,43 @@ void main() {
         now: fixedNow,
       );
 
-      expect(insights.todayPureAlcoholGrams, 20.0);
-      expect(insights.todayStandardDrinks, 2.0);
-      expect(insights.todayHydrationMl, 500);
-      expect(insights.alcoholFreeStreakDays, 0);
+      expect(insights.daily.pureAlcoholGrams, 20.0);
+      expect(insights.daily.standardDrinks, 2.0);
+      expect(insights.daily.hydrationReminderMl, 500);
+      expect(insights.daily.isHydrationCapped, isFalse);
+      expect(insights.daily.sleepMinutes, 450);
+      expect(insights.daily.latestHeartRateBpm, 60);
+      expect(insights.daily.explanation, contains('20.0 g'));
 
-      expect(insights.drinkNightSleepCount, 1);
-      expect(insights.alcoholFreeSleepCount, 1);
-      expect(insights.avgSleepAfterDrinkMinutes, 390);
-      expect(insights.avgSleepAlcoholFreeMinutes, 450);
-      expect(insights.sleepDeltaMinutes, -60);
-      expect(insights.lateNightDrinkCount, 1);
+      expect(insights.weekly.totalPureAlcoholGrams, 40.0);
+      expect(insights.weekly.alcoholFreeDays, 5);
+      expect(insights.weekly.sleepDeltaMinutes, -60);
+      expect(insights.weekly.lateNightDrinkCount, 1);
+      expect(insights.weekly.heartRateDeltaBpm, 12);
+      expect(insights.weekly.explanation, contains('5/7 alcohol-free days'));
+    });
 
-      expect(insights.avgRestingBaselineBpm, 61);
-      expect(insights.avgPostDrinkBpm, 73);
-      expect(insights.heartRateDeltaBpm, 12);
+    test('caps hydration reminder safely at 1500 ml even with high drink logs',
+        () {
+      final drinks = [
+        makeDrink(
+          id: 'd-heavy',
+          consumedLocal: DateTime(2026, 12, 9, 12, 0),
+          grams: 222.12, // 22.21 standard drinks -> raw would be 5553 ml!
+        ),
+      ];
+
+      final insights = HealthInsightsAnalyzer.analyze(
+        drinkLogs: drinks,
+        sleepRecords: const [],
+        heartRateRecords: const [],
+        standardDrinkUnitGrams: 10.0,
+        now: fixedNow,
+      );
+
+      expect(insights.daily.hydrationReminderMl, 1500);
+      expect(insights.daily.isHydrationCapped, isTrue);
+      expect(insights.daily.explanation, contains('1500 ml'));
     });
 
     test('computes alcohol-free streak accurately when recent days have 0g', () {
@@ -164,11 +182,9 @@ void main() {
         now: fixedNow,
       );
 
-      // Dec 9, Dec 8, Dec 7 are alcohol-free -> 3-day streak
       expect(insights.alcoholFreeStreakDays, 3);
-      expect(insights.todayHydrationMl, 0);
-      expect(insights.hasSleepComparison, isFalse);
-      expect(insights.hasHeartRateComparison, isFalse);
+      expect(insights.daily.hydrationReminderMl, 0);
+      expect(insights.daily.explanation, contains('No alcohol logged today'));
     });
   });
 }

@@ -162,6 +162,7 @@ class _HistoryTrendsScreenState extends ConsumerState<HistoryTrendsScreen> {
                               HistorySummaryBento(summary: summary),
                               const SizedBox(height: AppSpacing.md),
                               PersonalInsightsBentoCard(
+                                initialWeekly: true,
                                 insights: HealthInsightsAnalyzer.analyze(
                                   drinkLogs: drinkLogs,
                                   sleepRecords: sleepRecords,

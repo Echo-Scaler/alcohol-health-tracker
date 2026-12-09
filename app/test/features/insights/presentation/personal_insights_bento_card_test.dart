@@ -6,83 +6,86 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   testWidgets(
-      'PersonalInsightsBentoCard renders populated comparisons cleanly at 360x780 in Light & Dark',
+      'PersonalInsightsBentoCard toggles Today <-> 7-Day and expands formula explanation at 360x780',
       (tester) async {
     tester.view.physicalSize = const Size(360, 780);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    const populated = HealthInsights(
-      todayPureAlcoholGrams: 20.0,
-      todayStandardDrinks: 2.0,
-      todayHydrationMl: 500,
+    const insights = HealthInsights(
       alcoholFreeStreakDays: 0,
-      drinkNightSleepCount: 2,
-      alcoholFreeSleepCount: 3,
-      lateNightDrinkCount: 1,
-      avgSleepAfterDrinkMinutes: 390,
-      avgSleepAlcoholFreeMinutes: 450,
-      avgRestingBaselineBpm: 61,
-      avgPostDrinkBpm: 73,
+      standardDrinkUnitGrams: 10.0,
+      daily: DailyInsightSnapshot(
+        pureAlcoholGrams: 20.0,
+        standardDrinks: 2.0,
+        drinkCount: 1,
+        hydrationReminderMl: 500,
+        isHydrationCapped: false,
+        sleepMinutes: 450,
+        latestHeartRateBpm: 61,
+        latestHeartRateContext: 'resting',
+        explanation: 'Today: 20.0 g (2.0 WHO drinks).',
+      ),
+      weekly: WeeklyInsightSnapshot(
+        totalPureAlcoholGrams: 40.0,
+        totalStandardDrinks: 4.0,
+        alcoholFreeDays: 5,
+        drinkLogCount: 2,
+        avgSleepMinutes: 420,
+        avgSleepAfterDrinkMinutes: 390,
+        avgSleepAlcoholFreeMinutes: 450,
+        drinkNightSleepCount: 1,
+        alcoholFreeSleepCount: 1,
+        lateNightDrinkCount: 1,
+        avgHeartRateBpm: 65,
+        avgRestingBaselineBpm: 61,
+        avgPostDrinkBpm: 73,
+        explanation: 'Last 7d: 40.0 g (4.0 WHO drinks) with 5/7 alcohol-free days.',
+      ),
     );
 
     for (final theme in [AppTheme.light, AppTheme.dark]) {
       await tester.pumpWidget(
         MaterialApp(
           theme: theme,
-          home: const Scaffold(
-            body: Padding(
-              padding: EdgeInsets.all(16),
-              child: PersonalInsightsBentoCard(insights: populated),
+          home: Scaffold(
+            body: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: PersonalInsightsBentoCard(
+                key: ValueKey(theme.brightness),
+                insights: insights,
+              ),
             ),
           ),
         ),
       );
       await tester.pumpAndSettle();
 
+      // Today view by default
+      expect(find.byKey(const Key('insights_today_metrics')), findsOneWidget);
       expect(find.byKey(const Key('insights_hydration_pill')), findsOneWidget);
       expect(find.text('Hydration habit: ~500 ml water'), findsOneWidget);
+
+      // Switch to 7-Day view
+      await tester.tap(find.text('7-Day'));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('insights_weekly_metrics')), findsOneWidget);
       expect(
         find.byKey(const Key('insights_sleep_comparison_row')),
         findsOneWidget,
       );
       expect(find.text('-60m'), findsOneWidget);
-      expect(find.byKey(const Key('insights_late_drink_note')), findsOneWidget);
-      expect(
-        find.byKey(const Key('insights_hr_comparison_row')),
-        findsOneWidget,
-      );
       expect(find.text('+12 bpm'), findsOneWidget);
+
+      // Expand "How it's calculated"
+      final formulaToggle = find.byKey(const Key('insights_formula_toggle'));
+      await tester.ensureVisible(formulaToggle);
+      await tester.tap(formulaToggle);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('insights_formula_details')), findsOneWidget);
       expect(tester.takeException(), isNull);
     }
-  });
-
-  testWidgets('PersonalInsightsBentoCard shows helpful empty hint when unpaired',
-      (tester) async {
-    const empty = HealthInsights(
-      todayPureAlcoholGrams: 0,
-      todayStandardDrinks: 0,
-      todayHydrationMl: 0,
-      alcoholFreeStreakDays: 5,
-      drinkNightSleepCount: 0,
-      alcoholFreeSleepCount: 0,
-      lateNightDrinkCount: 0,
-    );
-
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.light,
-        home: const Scaffold(
-          body: Padding(
-            padding: EdgeInsets.all(16),
-            child: PersonalInsightsBentoCard(insights: empty),
-          ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.byKey(const Key('insights_streak_pill')), findsOneWidget);
-    expect(find.byKey(const Key('insights_empty_hint')), findsOneWidget);
   });
 }

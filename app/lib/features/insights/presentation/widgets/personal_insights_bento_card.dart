@@ -1,23 +1,45 @@
 import 'package:alcohol_health_app/core/theme/app_theme.dart';
 import 'package:alcohol_health_app/core/widgets/bento_surface.dart';
+import 'package:alcohol_health_app/features/heart_rate/domain/heart_rate_record.dart';
 import 'package:alcohol_health_app/features/insights/domain/health_insights.dart';
 import 'package:flutter/material.dart';
 
-/// 2026 Warm Editorial Bento card surfacing objective personal patterns
-/// across alcohol dosage, overnight sleep, and resting vs. post-drink heart rate.
-class PersonalInsightsBentoCard extends StatelessWidget {
+enum _InsightScope { today, weekly }
+
+/// 2026 Warm Editorial Bento card showing dynamic Today (Daily) and 7-Day
+/// (Weekly) personal insights with transparent calculation explanations.
+class PersonalInsightsBentoCard extends StatefulWidget {
   const PersonalInsightsBentoCard({
     required this.insights,
     super.key,
+    this.initialWeekly = false,
   });
 
   final HealthInsights insights;
+  final bool initialWeekly;
+
+  @override
+  State<PersonalInsightsBentoCard> createState() =>
+      _PersonalInsightsBentoCardState();
+}
+
+class _PersonalInsightsBentoCardState extends State<PersonalInsightsBentoCard> {
+  late _InsightScope _scope;
+  bool _showCalculationGuide = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _scope =
+        widget.initialWeekly ? _InsightScope.weekly : _InsightScope.today;
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final hasAnyComparison =
-        insights.hasSleepComparison || insights.hasHeartRateComparison;
+    final insights = widget.insights;
+    final daily = insights.daily;
+    final weekly = insights.weekly;
 
     return BentoSurface(
       key: const Key('personal_insights_bento_card'),
@@ -61,43 +83,116 @@ class PersonalInsightsBentoCard extends StatelessWidget {
               ),
             ],
           ),
-          if (insights.todayHydrationMl > 0 ||
-              insights.alcoholFreeStreakDays > 0) ...[
-            const SizedBox(height: AppSpacing.md),
-            Wrap(
-              spacing: AppSpacing.sm,
-              runSpacing: AppSpacing.sm,
-              children: [
-                if (insights.todayHydrationMl > 0)
-                  _InsightPill(
-                    pillKey: const Key('insights_hydration_pill'),
-                    icon: Icons.water_drop_outlined,
-                    color: AppColors.primaryTeal,
-                    text: 'Hydration habit: ~${insights.todayHydrationMl} ml water',
-                  ),
-                if (insights.alcoholFreeStreakDays > 0)
-                  _InsightPill(
-                    pillKey: const Key('insights_streak_pill'),
-                    icon: Icons.event_available_outlined,
-                    color: AppColors.primaryBotanical,
-                    text:
-                        '${insights.alcoholFreeStreakDays}d alcohol-free streak',
-                  ),
+          const SizedBox(height: AppSpacing.sm),
+          SegmentedButton<_InsightScope>(
+            key: const Key('insights_scope_toggle'),
+            showSelectedIcon: false,
+            style: const ButtonStyle(
+              visualDensity: VisualDensity.compact,
+              padding: WidgetStatePropertyAll(
+                EdgeInsets.symmetric(horizontal: 10),
+              ),
+            ),
+            segments: const [
+              ButtonSegment<_InsightScope>(
+                value: _InsightScope.today,
+                label: Text('Today'),
+              ),
+              ButtonSegment<_InsightScope>(
+                value: _InsightScope.weekly,
+                label: Text('7-Day'),
+              ),
+            ],
+            selected: {_scope},
+            onSelectionChanged: (selection) {
+              if (selection.isNotEmpty) {
+                setState(() => _scope = selection.first);
+              }
+            },
+          ),
+          const SizedBox(height: AppSpacing.md),
+          if (_scope == _InsightScope.today) ...[
+            if (daily.hydrationReminderMl > 0 ||
+                insights.alcoholFreeStreakDays > 0) ...[
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
+                children: [
+                  if (daily.hydrationReminderMl > 0)
+                    _InsightPill(
+                      pillKey: const Key('insights_hydration_pill'),
+                      icon: Icons.water_drop_outlined,
+                      color: AppColors.primaryTeal,
+                      text: daily.isHydrationCapped
+                          ? 'Hydration pacing: up to ${daily.hydrationReminderMl} ml (sip steadily)'
+                          : 'Hydration habit: ~${daily.hydrationReminderMl} ml water',
+                    ),
+                  if (insights.alcoholFreeStreakDays > 0)
+                    _InsightPill(
+                      pillKey: const Key('insights_streak_pill'),
+                      icon: Icons.event_available_outlined,
+                      color: AppColors.primaryBotanical,
+                      text:
+                          '${insights.alcoholFreeStreakDays}d alcohol-free streak',
+                    ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+            ],
+            _CompactMetricStrip(
+              key: const Key('insights_today_metrics'),
+              items: [
+                _CompactMetric(
+                  label: 'Today Logs',
+                  value: '${daily.drinkCount} drinks',
+                  accent: AppColors.alcoholAmber,
+                ),
+                _CompactMetric(
+                  label: 'WHO Units',
+                  value: '${daily.standardDrinks.toStringAsFixed(1)} std',
+                  accent: AppColors.sleepIndigo,
+                ),
+                _CompactMetric(
+                  label: 'Water Pace',
+                  value: daily.hydrationReminderMl > 0
+                      ? '~${daily.hydrationReminderMl} ml'
+                      : 'On track',
+                  accent: AppColors.primaryTeal,
+                ),
               ],
             ),
-          ],
-          const SizedBox(height: AppSpacing.md),
-          if (!hasAnyComparison)
+            const SizedBox(height: AppSpacing.sm),
             Text(
-              'Log both drinking and alcohol-free days alongside sleep & heart rate to compare your personal baseline.',
-              key: const Key('insights_empty_hint'),
+              daily.explanation,
+              key: const Key('insights_daily_explanation'),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
                 height: 1.45,
               ),
-            )
-          else ...[
-            if (insights.hasSleepComparison) ...[
+            ),
+          ] else ...[
+            _CompactMetricStrip(
+              key: const Key('insights_weekly_metrics'),
+              items: [
+                _CompactMetric(
+                  label: '7d Alcohol',
+                  value: '${weekly.totalPureAlcoholGrams.toStringAsFixed(1)} g',
+                  accent: AppColors.alcoholAmber,
+                ),
+                _CompactMetric(
+                  label: 'Alcohol-Free',
+                  value: '${weekly.alcoholFreeDays}/7d',
+                  accent: AppColors.primaryTeal,
+                ),
+                _CompactMetric(
+                  label: 'Avg Sleep',
+                  value: HealthInsights.formatMinutes(weekly.avgSleepMinutes),
+                  accent: AppColors.sleepIndigo,
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            if (weekly.hasSleepComparison) ...[
               _ComparisonRow(
                 rowKey: const Key('insights_sleep_comparison_row'),
                 icon: Icons.bedtime_outlined,
@@ -105,18 +200,18 @@ class PersonalInsightsBentoCard extends StatelessWidget {
                 title: 'Overnight Sleep (18h drink window)',
                 leftLabel: 'After drink',
                 leftValue: HealthInsights.formatMinutes(
-                  insights.avgSleepAfterDrinkMinutes,
+                  weekly.avgSleepAfterDrinkMinutes,
                 ),
                 rightLabel: 'Alcohol-free',
                 rightValue: HealthInsights.formatMinutes(
-                  insights.avgSleepAlcoholFreeMinutes,
+                  weekly.avgSleepAlcoholFreeMinutes,
                 ),
-                deltaText: _formatSignedMinutes(insights.sleepDeltaMinutes!),
+                deltaText: _formatSignedMinutes(weekly.sleepDeltaMinutes!),
               ),
-              if (insights.lateNightDrinkCount > 0) ...[
+              if (weekly.lateNightDrinkCount > 0) ...[
                 const SizedBox(height: 6),
                 Text(
-                  '${insights.lateNightDrinkCount} night(s) had a drink within 3h of bedtime.',
+                  '${weekly.lateNightDrinkCount} night(s) had a drink within 3h of bedtime.',
                   key: const Key('insights_late_drink_note'),
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: AppColors.alcoholAmber,
@@ -125,25 +220,119 @@ class PersonalInsightsBentoCard extends StatelessWidget {
                 ),
               ],
             ],
-            if (insights.hasSleepComparison && insights.hasHeartRateComparison)
+            if (weekly.hasSleepComparison && weekly.hasHeartRateComparison)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: AppSpacing.sm),
                 child: Divider(height: 1),
               ),
-            if (insights.hasHeartRateComparison)
+            if (weekly.hasHeartRateComparison)
               _ComparisonRow(
                 rowKey: const Key('insights_hr_comparison_row'),
                 icon: Icons.favorite_border_rounded,
                 accent: AppColors.heartRateRose,
                 title: 'Heart Rate Baseline vs. Post-Drink',
                 leftLabel: 'Resting / Waking',
-                leftValue: '${insights.avgRestingBaselineBpm} bpm',
+                leftValue: '${weekly.avgRestingBaselineBpm} bpm',
                 rightLabel: 'Post-drink',
-                rightValue: '${insights.avgPostDrinkBpm} bpm',
-                deltaText: _formatSignedBpm(insights.heartRateDeltaBpm!),
+                rightValue: '${weekly.avgPostDrinkBpm} bpm',
+                deltaText: _formatSignedBpm(weekly.heartRateDeltaBpm!),
+              )
+            else if (weekly.avgHeartRateBpm != null)
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.xs),
+                child: Text(
+                  '7-day average heart rate: ${weekly.avgHeartRateBpm} bpm'
+                  '${daily.latestHeartRateContext != null ? ' (latest: ${HeartRateContexts.label(daily.latestHeartRateContext!)})' : ''}.',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
               ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              weekly.explanation,
+              key: const Key('insights_weekly_explanation'),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+                height: 1.45,
+              ),
+            ),
           ],
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: AppSpacing.xs),
+          InkWell(
+            key: const Key('insights_formula_toggle'),
+            onTap: () => setState(
+              () => _showCalculationGuide = !_showCalculationGuide,
+            ),
+            borderRadius: BorderRadius.circular(8),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                children: [
+                  Icon(
+                    _showCalculationGuide
+                        ? Icons.expand_less_rounded
+                        : Icons.info_outline_rounded,
+                    size: 16,
+                    color: theme.colorScheme.primary,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      "How it's calculated",
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: theme.colorScheme.primary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (_showCalculationGuide) ...[
+            Container(
+              key: const Key('insights_formula_details'),
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surfaceContainerHighest
+                    .withValues(alpha: 0.45),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '• Pure Alcohol (g) = volume (ml) × qty × ABV% ÷ 100 × 0.789',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '• Standard Drinks = Pure Alcohol (g) ÷ ${insights.standardDrinkUnitGrams.toStringAsFixed(0)} g unit',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '• Overnight Sleep Link: drinks logged within 18h before sleep start are paired with that night’s sleep duration.',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '• Heart Rate Split: Resting & Waking readings form your personal baseline compared against Post-Drink readings.',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '• Hydration Habit: ~250 ml per standard drink, safely capped at 1,500 ml reminder (general wellness habit, not medical advice).',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 4),
           Text(
             'Objective comparison of your own logs — not a medical score or diagnosis.',
             style: theme.textTheme.labelSmall?.copyWith(
@@ -163,6 +352,73 @@ class PersonalInsightsBentoCard extends StatelessWidget {
   static String _formatSignedBpm(int delta) {
     final sign = delta > 0 ? '+' : '';
     return '$sign$delta bpm';
+  }
+}
+
+class _CompactMetric {
+  const _CompactMetric({
+    required this.label,
+    required this.value,
+    required this.accent,
+  });
+
+  final String label;
+  final String value;
+  final Color accent;
+}
+
+class _CompactMetricStrip extends StatelessWidget {
+  const _CompactMetricStrip({
+    required this.items,
+    super.key,
+  });
+
+  final List<_CompactMetric> items;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      children: items.asMap().entries.map((entry) {
+        final idx = entry.key;
+        final item = entry.value;
+        return Expanded(
+          child: Container(
+            margin: EdgeInsets.only(right: idx < items.length - 1 ? 8 : 0),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: item.accent.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  item.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    item.value,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      }).toList(),
+    );
   }
 }
 
@@ -197,7 +453,7 @@ class _InsightPill extends StatelessWidget {
           Flexible(
             child: Text(
               text,
-              maxLines: 1,
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.labelSmall?.copyWith(
                 color: color,

@@ -24,6 +24,18 @@ class InMemorySleepLocalStore implements SleepLocalStore {
   }
 
   @override
+  Future<List<SleepRecord>> fetchPendingRecords() async {
+    final pending = _items.values
+        .where((r) => r.syncStatus == 'pending')
+        .toList()
+      ..sort((a, b) => a.updatedAt.compareTo(b.updatedAt));
+    return pending;
+  }
+
+  @override
+  Future<SleepRecord?> findById(String id) async => _items[id];
+
+  @override
   Future<void> upsertRecord(SleepRecord record) async {
     _items[record.id] = record;
   }
@@ -63,6 +75,18 @@ class InMemoryHeartRateLocalStore implements HeartRateLocalStore {
       ..sort((a, b) => b.measuredAt.compareTo(a.measuredAt));
     return active;
   }
+
+  @override
+  Future<List<HeartRateRecord>> fetchPendingRecords() async {
+    final pending = _items.values
+        .where((r) => r.syncStatus == 'pending')
+        .toList()
+      ..sort((a, b) => a.updatedAt.compareTo(b.updatedAt));
+    return pending;
+  }
+
+  @override
+  Future<HeartRateRecord?> findById(String id) async => _items[id];
 
   @override
   Future<void> upsertRecord(HeartRateRecord record) async {

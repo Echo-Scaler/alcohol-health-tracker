@@ -5,6 +5,8 @@ import 'package:sqflite/sqflite.dart';
 
 abstract interface class HeartRateLocalStore {
   Future<List<HeartRateRecord>> fetchActiveRecords();
+  Future<List<HeartRateRecord>> fetchPendingRecords();
+  Future<HeartRateRecord?> findById(String id);
   Future<void> upsertRecord(HeartRateRecord record);
   Future<void> markDeleted({
     required String id,
@@ -26,6 +28,32 @@ class SqfliteHeartRateLocalStore implements HeartRateLocalStore {
       orderBy: 'measured_at DESC, created_at DESC',
     );
     return rows.map(HeartRateRecord.fromMap).toList();
+  }
+
+  @override
+  Future<List<HeartRateRecord>> fetchPendingRecords() async {
+    final db = await database.open();
+    final rows = await db.query(
+      'heart_rate_records',
+      where: "sync_status = 'pending'",
+      orderBy: 'updated_at ASC',
+    );
+    return rows.map(HeartRateRecord.fromMap).toList();
+  }
+
+  @override
+  Future<HeartRateRecord?> findById(String id) async {
+    final db = await database.open();
+    final rows = await db.query(
+      'heart_rate_records',
+      where: 'id = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
+    if (rows.isEmpty) {
+      return null;
+    }
+    return HeartRateRecord.fromMap(rows.first);
   }
 
   @override

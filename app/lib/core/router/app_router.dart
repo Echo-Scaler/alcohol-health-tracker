@@ -5,6 +5,7 @@ import 'package:alcohol_health_app/features/auth/presentation/login_screen.dart'
 import 'package:alcohol_health_app/features/auth/presentation/register_screen.dart';
 import 'package:alcohol_health_app/features/history/presentation/history_trends_screen.dart';
 import 'package:alcohol_health_app/features/home/presentation/home_dashboard_screen.dart';
+import 'package:alcohol_health_app/features/profile/presentation/profile_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -15,6 +16,7 @@ abstract final class AppRoutes {
   static const String register = '/register';
   static const String home = '/home';
   static const String history = '/history';
+  static const String profile = '/profile';
 }
 
 class _RouterRefreshNotifier extends ChangeNotifier {
@@ -85,6 +87,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: AppRoutes.history,
                 builder: (context, state) => const HistoryTrendsScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.profile,
+                builder: (context, state) => const ProfileScreen(),
               ),
             ],
           ),

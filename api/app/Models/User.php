@@ -8,6 +8,7 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -75,6 +76,23 @@ class User extends Authenticatable
     public function dailyCheckIns(): HasMany
     {
         return $this->hasMany(DailyCheckIn::class);
+    }
+
+    /**
+     * @return HasMany<DrinkCatalogItem, $this>
+     */
+    public function customDrinkCatalogItems(): HasMany
+    {
+        return $this->hasMany(DrinkCatalogItem::class);
+    }
+
+    /**
+     * @return BelongsToMany<DrinkCatalogItem, $this>
+     */
+    public function favoriteDrinks(): BelongsToMany
+    {
+        return $this->belongsToMany(DrinkCatalogItem::class, 'user_favorite_drinks', 'user_id', 'drink_catalog_item_id')
+            ->withTimestamps();
     }
 
     /**

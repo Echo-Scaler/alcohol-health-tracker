@@ -59,6 +59,48 @@ class SleepRepository {
     return record;
   }
 
+  Future<SleepRecord> updateRecord({
+    required SleepRecord existing,
+    required int durationMinutes,
+    int? qualityRating,
+    String? note,
+  }) async {
+    if (durationMinutes < 1 || durationMinutes > 1440) {
+      throw ArgumentError.value(
+        durationMinutes,
+        'durationMinutes',
+        'Sleep duration must be between 1 and 1440 minutes.',
+      );
+    }
+    if (qualityRating != null && (qualityRating < 1 || qualityRating > 5)) {
+      throw ArgumentError.value(
+        qualityRating,
+        'qualityRating',
+        'Quality rating must be between 1 and 5.',
+      );
+    }
+
+    final nowUtc = DateTime.now().toUtc();
+    final endUtc = existing.sleepEndAt.toUtc();
+    final startUtc = endUtc.subtract(Duration(minutes: durationMinutes));
+    final trimmedNote = note?.trim();
+
+    final updated = existing.copyWith(
+      sleepStartAt: startUtc,
+      sleepEndAt: endUtc,
+      durationMinutes: durationMinutes,
+      qualityRating: qualityRating,
+      clearQuality: qualityRating == null,
+      note: (trimmedNote == null || trimmedNote.isEmpty) ? null : trimmedNote,
+      clearNote: trimmedNote == null || trimmedNote.isEmpty,
+      syncStatus: 'pending',
+      updatedAt: nowUtc,
+    );
+
+    await localStore.upsertRecord(updated);
+    return updated;
+  }
+
   Future<void> softDeleteRecord(String id) {
     return localStore.markDeleted(
       id: id,

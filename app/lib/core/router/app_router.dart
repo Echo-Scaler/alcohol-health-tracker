@@ -1,7 +1,9 @@
+import 'package:alcohol_health_app/core/navigation/app_navigation_shell.dart';
 import 'package:alcohol_health_app/features/auth/domain/auth_state.dart';
 import 'package:alcohol_health_app/features/auth/presentation/auth_controller.dart';
 import 'package:alcohol_health_app/features/auth/presentation/login_screen.dart';
 import 'package:alcohol_health_app/features/auth/presentation/register_screen.dart';
+import 'package:alcohol_health_app/features/history/presentation/history_trends_screen.dart';
 import 'package:alcohol_health_app/features/home/presentation/home_dashboard_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +14,7 @@ abstract final class AppRoutes {
   static const String login = '/login';
   static const String register = '/register';
   static const String home = '/home';
+  static const String history = '/history';
 }
 
 class _RouterRefreshNotifier extends ChangeNotifier {
@@ -64,9 +67,28 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.register,
         builder: (context, state) => const RegisterScreen(),
       ),
-      GoRoute(
-        path: AppRoutes.home,
-        builder: (context, state) => const HomeDashboardScreen(),
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) {
+          return AppNavigationShell(navigationShell: navigationShell);
+        },
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.home,
+                builder: (context, state) => const HomeDashboardScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.history,
+                builder: (context, state) => const HistoryTrendsScreen(),
+              ),
+            ],
+          ),
+        ],
       ),
     ],
   );

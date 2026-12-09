@@ -5,18 +5,24 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-Future<void> showQuickAddHeartRateSheet(BuildContext context) {
+Future<void> showQuickAddHeartRateSheet(
+  BuildContext context, {
+  HeartRateRecord? existingRecord,
+}) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
-    builder: (context) => const QuickAddHeartRateSheet(),
+    builder: (context) =>
+        QuickAddHeartRateSheet(existingRecord: existingRecord),
   );
 }
 
 class QuickAddHeartRateSheet extends ConsumerStatefulWidget {
-  const QuickAddHeartRateSheet({super.key});
+  const QuickAddHeartRateSheet({super.key, this.existingRecord});
+
+  final HeartRateRecord? existingRecord;
 
   @override
   ConsumerState<QuickAddHeartRateSheet> createState() =>
@@ -34,6 +40,19 @@ class _QuickAddHeartRateSheetState
   String _selectedContext = 'resting';
   bool _isSaving = false;
   String? _submitError;
+
+  bool get _isEditing => widget.existingRecord != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final existing = widget.existingRecord;
+    if (existing != null) {
+      _bpmController.text = existing.bpm.toString();
+      _selectedContext = existing.context;
+      _noteController.text = existing.note ?? '';
+    }
+  }
 
   @override
   void dispose() {
@@ -56,11 +75,21 @@ class _QuickAddHeartRateSheetState
     });
 
     try {
-      await ref.read(heartRateControllerProvider.notifier).addHeartRate(
-            bpm: int.parse(_bpmController.text.trim()),
-            context: _selectedContext,
-            note: _noteController.text,
-          );
+      final existing = widget.existingRecord;
+      if (existing != null) {
+        await ref.read(heartRateControllerProvider.notifier).updateHeartRate(
+              existing: existing,
+              bpm: int.parse(_bpmController.text.trim()),
+              context: _selectedContext,
+              note: _noteController.text,
+            );
+      } else {
+        await ref.read(heartRateControllerProvider.notifier).addHeartRate(
+              bpm: int.parse(_bpmController.text.trim()),
+              context: _selectedContext,
+              note: _noteController.text,
+            );
+      }
       HapticFeedback.lightImpact();
       if (mounted) {
         Navigator.of(context).pop();
@@ -72,6 +101,36 @@ class _QuickAddHeartRateSheetState
       setState(() {
         _isSaving = false;
         _submitError = 'Unable to save heart rate. Please try again.';
+      });
+    }
+  }
+
+  Future<void> _delete() async {
+    final existing = widget.existingRecord;
+    if (existing == null) {
+      return;
+    }
+
+    setState(() {
+      _isSaving = true;
+      _submitError = null;
+    });
+
+    try {
+      await ref
+          .read(heartRateControllerProvider.notifier)
+          .deleteHeartRate(existing.id);
+      HapticFeedback.mediumImpact();
+      if (mounted) {
+        Navigator.of(context).pop();
+      }
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _isSaving = false;
+        _submitError = 'Unable to delete heart rate. Please try again.';
       });
     }
   }
@@ -114,7 +173,7 @@ class _QuickAddHeartRateSheetState
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
                     child: Text(
-                      'Log Heart Rate',
+                      _isEditing ? 'Edit Heart Rate' : 'Log Heart Rate',
                       style: theme.textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
@@ -265,8 +324,23 @@ class _QuickAddHeartRateSheetState
                         height: 20,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Text('Save Heart Rate'),
+                    : Text(_isEditing ? 'Save Changes' : 'Save Heart Rate'),
               ),
+              if (_isEditing) ...[
+                const SizedBox(height: AppSpacing.sm),
+                OutlinedButton.icon(
+                  key: const Key('delete_heart_rate_button'),
+                  onPressed: _isSaving ? null : _delete,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: theme.colorScheme.error,
+                    side: BorderSide(
+                      color: theme.colorScheme.error.withValues(alpha: 0.4),
+                    ),
+                  ),
+                  icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                  label: const Text('Delete Heart Rate'),
+                ),
+              ],
             ],
           ),
         ),

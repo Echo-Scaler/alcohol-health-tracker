@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:alcohol_health_app/core/theme/app_theme.dart';
+import 'package:alcohol_health_app/core/widgets/bento_surface.dart';
 import 'package:alcohol_health_app/features/history/domain/history_models.dart';
 import 'package:flutter/material.dart';
 
@@ -23,13 +24,14 @@ class HistorySummaryBento extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Card(
+        BentoSurface(
           key: const Key('history_alcohol_chart_card'),
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+          radius: AppRadii.hero,
+          accentTint: AppColors.alcoholAmber,
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
                 Wrap(
                   alignment: WrapAlignment.spaceBetween,
                   crossAxisAlignment: WrapCrossAlignment.center,
@@ -168,7 +170,6 @@ class HistorySummaryBento extends StatelessWidget {
                 ),
               ],
             ),
-          ),
         ),
         const SizedBox(height: AppSpacing.md),
         Row(

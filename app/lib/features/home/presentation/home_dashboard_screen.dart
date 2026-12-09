@@ -1,6 +1,7 @@
 import 'package:alcohol_health_app/core/config/health_constants.dart';
 import 'package:alcohol_health_app/core/theme/app_theme.dart';
 import 'package:alcohol_health_app/core/utils/alcohol_calculator.dart';
+import 'package:alcohol_health_app/core/widgets/bento_surface.dart';
 import 'package:alcohol_health_app/features/auth/presentation/auth_controller.dart';
 import 'package:alcohol_health_app/features/drink_log/data/drink_log_repository.dart';
 import 'package:alcohol_health_app/features/drink_log/presentation/drink_log_controller.dart';
@@ -20,6 +21,25 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class HomeDashboardScreen extends ConsumerWidget {
   const HomeDashboardScreen({super.key});
+
+  static String _formattedTodayLabel() {
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    final now = DateTime.now().toLocal();
+    return 'Today · ${months[now.month - 1]} ${now.day}';
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -94,7 +114,7 @@ class HomeDashboardScreen extends ConsumerWidget {
               AppSpacing.md,
               AppSpacing.sm,
               AppSpacing.md,
-              96,
+              AppSpacing.dockClearance + 56,
             ),
           child: Center(
             child: ConstrainedBox(
@@ -156,12 +176,7 @@ class HomeDashboardScreen extends ConsumerWidget {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
-                        'Today · Offline Local Log',
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
+                      EditorialKicker(_formattedTodayLabel()),
                       const SizedBox(height: AppSpacing.sm),
                       AlcoholHeroCard(
                         pureAlcoholGrams: todayPureAlcohol,

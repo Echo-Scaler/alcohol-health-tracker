@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:alcohol_health_app/core/theme/app_theme.dart';
+import 'package:alcohol_health_app/core/widgets/bento_surface.dart';
 import 'package:alcohol_health_app/features/home/domain/home_dashboard_models.dart';
 import 'package:flutter/material.dart';
 
@@ -26,13 +27,14 @@ class AlcoholHeroCard extends StatelessWidget {
       (currentMax, point) => math.max(currentMax, point.pureAlcoholGrams),
     );
 
-    return Card(
+    return BentoSurface(
       key: const Key('alcohol_hero_card'),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+      radius: AppRadii.hero,
+      accentTint: AppColors.alcoholAmber,
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
             Row(
               children: [
                 Container(
@@ -146,7 +148,6 @@ class AlcoholHeroCard extends StatelessWidget {
             ],
           ],
         ),
-      ),
     );
   }
 }

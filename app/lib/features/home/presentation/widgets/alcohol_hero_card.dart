@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:alcohol_health_app/core/config/health_constants.dart';
 import 'package:alcohol_health_app/core/theme/app_theme.dart';
 import 'package:alcohol_health_app/core/widgets/bento_surface.dart';
 import 'package:alcohol_health_app/features/home/domain/home_dashboard_models.dart';
@@ -27,8 +28,10 @@ class AlcoholHeroCard extends StatelessWidget {
       10.0,
       (currentMax, point) => math.max(currentMax, point.pureAlcoholGrams),
     );
-    // Neutral visual dial progress (0..1 across 4 standard drink units).
-    final dialProgress = (standardDrinks / 4.0).clamp(0.0, 1.0);
+    // Neutral visual dial progress (0..1 across 40g pure alcohol = 4 WHO drinks = 2 JP units).
+    final dialProgress = (pureAlcoholGrams / 40.0).clamp(0.0, 1.0);
+    final unitLabel =
+        HealthConstants.standardDrinkUnitLabel(standardDrinkUnitGrams);
 
     return BentoSurface(
       key: const Key('alcohol_hero_card'),
@@ -121,7 +124,7 @@ class AlcoholHeroCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
-                    '${standardDrinks.toStringAsFixed(1)} WHO drinks (${standardDrinkUnitGrams.toStringAsFixed(0)}g unit)',
+                    '${standardDrinks.toStringAsFixed(1)} $unitLabel (${standardDrinkUnitGrams.toStringAsFixed(0)}g unit)',
                     key: const Key('today_standard_drinks_value'),
                     style: theme.textTheme.labelMedium?.copyWith(
                       color: AppColors.alcoholAmber,
@@ -138,7 +141,7 @@ class AlcoholHeroCard extends StatelessWidget {
             const EditorialKicker('7-Day Objective Trend (g)'),
             const SizedBox(height: AppSpacing.sm),
             SizedBox(
-              height: 90,
+              height: 112,
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: weeklyTrend.map((point) {
@@ -146,20 +149,54 @@ class AlcoholHeroCard extends StatelessWidget {
                       ? (point.pureAlcoholGrams / maxGrams).clamp(0.0, 1.0)
                       : 0.0;
                   final barHeight = point.pureAlcoholGrams > 0
-                      ? math.max(10.0, ratio * 56.0)
-                      : 6.0;
+                      ? math.max(10.0, ratio * 58.0)
+                      : 0.0;
+                  final trackColor = isDark
+                      ? AppColors.darkSurfaceTinted
+                      : AppColors.lightSurfaceTinted;
 
                   return Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          Container(
-                            height: barHeight,
-                            decoration: BoxDecoration(
-                              gradient: point.pureAlcoholGrams > 0
-                                  ? LinearGradient(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        SizedBox(
+                          height: 16,
+                          child: point.pureAlcoholGrams > 0
+                              ? FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    '${point.pureAlcoholGrams.round()}g',
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      fontSize: 10,
+                                      fontWeight: point.isToday
+                                          ? FontWeight.w700
+                                          : FontWeight.w600,
+                                      color: point.isToday
+                                          ? AppColors.alcoholAmber
+                                          : theme.colorScheme.onSurfaceVariant,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                                  ),
+                                )
+                              : null,
+                        ),
+                        const SizedBox(height: 4),
+                        Container(
+                          width: 16,
+                          height: 58,
+                          decoration: BoxDecoration(
+                            color: trackColor,
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                          alignment: Alignment.bottomCenter,
+                          child: point.pureAlcoholGrams > 0
+                              ? Container(
+                                  width: 16,
+                                  height: barHeight,
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
                                       begin: Alignment.topCenter,
                                       end: Alignment.bottomCenter,
                                       colors: point.isToday
@@ -169,21 +206,40 @@ class AlcoholHeroCard extends StatelessWidget {
                                             ]
                                           : [
                                               AppColors.alcoholAmber
-                                                  .withValues(alpha: 0.72),
+                                                  .withValues(alpha: 0.78),
                                               AppColors.alcoholAmber
-                                                  .withValues(alpha: 0.35),
+                                                  .withValues(alpha: 0.42),
                                             ],
-                                    )
-                                  : null,
-                              color: point.pureAlcoholGrams > 0
-                                  ? null
-                                  : theme.colorScheme.outlineVariant
-                                      .withValues(alpha: 0.5),
-                              borderRadius: BorderRadius.circular(99),
-                            ),
+                                    ),
+                                    borderRadius: BorderRadius.circular(99),
+                                  ),
+                                )
+                              : Padding(
+                                  padding: const EdgeInsets.only(bottom: 4),
+                                  child: Container(
+                                    width: 6,
+                                    height: 6,
+                                    decoration: BoxDecoration(
+                                      color: AppColors.primaryTeal
+                                          .withValues(alpha: 0.45),
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                ),
+                        ),
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
                           ),
-                          const SizedBox(height: 8),
-                          Text(
+                          decoration: BoxDecoration(
+                            color: point.isToday
+                                ? AppColors.alcoholAmber.withValues(alpha: 0.14)
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
                             point.dayLabel,
                             maxLines: 1,
                             overflow: TextOverflow.clip,
@@ -192,12 +248,12 @@ class AlcoholHeroCard extends StatelessWidget {
                                   ? FontWeight.w700
                                   : FontWeight.w500,
                               color: point.isToday
-                                  ? theme.colorScheme.onSurface
+                                  ? AppColors.alcoholAmber
                                   : theme.colorScheme.onSurfaceVariant,
                             ),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   );
                 }).toList(),

@@ -295,38 +295,49 @@ class _PersonalInsightsBentoCardState extends State<PersonalInsightsBentoCard> {
             Container(
               key: const Key('insights_formula_details'),
               width: double.infinity,
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
                 color: theme.colorScheme.surfaceContainerHighest
                     .withValues(alpha: 0.45),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: theme.colorScheme.outlineVariant,
+                ),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    '• Pure Alcohol (g) = volume (ml) × qty × ABV% ÷ 100 × 0.789',
-                    style: theme.textTheme.bodySmall,
+                  _FormulaRow(
+                    icon: Icons.local_bar_outlined,
+                    color: AppColors.alcoholAmber,
+                    title: 'Pure Alcohol & Standard Units',
+                    detail:
+                        'ml × qty × ABV% ÷ 100 × 0.789  •  1 unit = ${insights.standardDrinkUnitGrams.toStringAsFixed(0)} g'
+                        '${daily.pureAlcoholGrams > 0 ? '\nToday: ${daily.pureAlcoholGrams.toStringAsFixed(1)} g ÷ ${insights.standardDrinkUnitGrams.toStringAsFixed(0)} g = ${daily.standardDrinks.toStringAsFixed(1)} units' : ''}',
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '• Standard Drinks = Pure Alcohol (g) ÷ ${insights.standardDrinkUnitGrams.toStringAsFixed(0)} g unit',
-                    style: theme.textTheme.bodySmall,
+                  const SizedBox(height: 10),
+                  const _FormulaRow(
+                    icon: Icons.bedtime_outlined,
+                    color: AppColors.sleepIndigo,
+                    title: 'Overnight Sleep (18h Link)',
+                    detail:
+                        'Drinks within 18h before sleep start are paired with that night’s duration vs. alcohol-free nights.',
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '• Overnight Sleep Link: drinks logged within 18h before sleep start are paired with that night’s sleep duration.',
-                    style: theme.textTheme.bodySmall,
+                  const SizedBox(height: 10),
+                  const _FormulaRow(
+                    icon: Icons.favorite_border_rounded,
+                    color: AppColors.heartRateRose,
+                    title: 'Heart Rate Baseline Split',
+                    detail:
+                        'Resting & Waking readings form your personal baseline compared against Post-Drink BPM.',
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '• Heart Rate Split: Resting & Waking readings form your personal baseline compared against Post-Drink readings.',
-                    style: theme.textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '• Hydration Habit: ~250 ml per standard drink, safely capped at 1,500 ml reminder (general wellness habit, not medical advice).',
-                    style: theme.textTheme.bodySmall,
+                  const SizedBox(height: 10),
+                  const _FormulaRow(
+                    icon: Icons.water_drop_outlined,
+                    color: AppColors.primaryTeal,
+                    title: 'Safe Hydration Pacing',
+                    detail:
+                        '~250 ml water per standard drink, safely capped at 1,500 ml reminder (general wellness habit).',
                   ),
                 ],
               ),
@@ -558,6 +569,62 @@ class _ComparisonRow extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ],
+    );
+  }
+}
+
+class _FormulaRow extends StatelessWidget {
+  const _FormulaRow({
+    required this.icon,
+    required this.color,
+    required this.title,
+    required this.detail,
+  });
+
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String detail;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 26,
+          height: 26,
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Icon(icon, size: 14, color: color),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                detail,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  height: 1.35,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
+          ),
         ),
       ],
     );

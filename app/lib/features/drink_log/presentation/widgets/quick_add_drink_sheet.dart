@@ -6,6 +6,44 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+class _BasketDraftItem {
+  const _BasketDraftItem({
+    required this.drinkName,
+    required this.category,
+    required this.volumeMl,
+    required this.quantity,
+    required this.unitLabel,
+    required this.abvPercent,
+    this.note,
+  });
+
+  final String drinkName;
+  final String category;
+  final int volumeMl;
+  final int quantity;
+  final String unitLabel;
+  final double abvPercent;
+  final String? note;
+
+  double get pureAlcoholGrams => AlcoholCalculator.calculatePureAlcoholGrams(
+        volumeMl: volumeMl,
+        abvPercent: abvPercent,
+        quantity: quantity,
+      );
+
+  _BasketDraftItem copyWith({int? quantity}) {
+    return _BasketDraftItem(
+      drinkName: drinkName,
+      category: category,
+      volumeMl: volumeMl,
+      quantity: quantity ?? this.quantity,
+      unitLabel: unitLabel,
+      abvPercent: abvPercent,
+      note: note,
+    );
+  }
+}
+
 Future<void> showQuickAddDrinkSheet(
   BuildContext context, {
   required double standardDrinkUnitGrams,
@@ -45,9 +83,13 @@ class _QuickAddDrinkSheetState extends ConsumerState<QuickAddDrinkSheet> {
   late final TextEditingController _noteController;
 
   late String _selectedCategory;
+  late String _selectedUnitLabel;
+  late int _quantity;
   String? _selectedPresetId;
   bool _isSaving = false;
   String? _submitError;
+
+  final List<_BasketDraftItem> _basket = [];
 
   bool get _isEditing => widget.existingLog != null;
 
@@ -64,6 +106,8 @@ class _QuickAddDrinkSheetState extends ConsumerState<QuickAddDrinkSheet> {
     );
     _noteController = TextEditingController(text: existing?.note ?? '');
     _selectedCategory = existing?.category ?? 'beer';
+    _selectedUnitLabel = existing?.unitLabel ?? 'bottle';
+    _quantity = existing?.quantity ?? 1;
   }
 
   @override
@@ -75,7 +119,7 @@ class _QuickAddDrinkSheetState extends ConsumerState<QuickAddDrinkSheet> {
     super.dispose();
   }
 
-  double get _previewPureAlcoholGrams {
+  double get _currentFormPureAlcoholGrams {
     final volume = int.tryParse(_volumeController.text.trim());
     final abv = double.tryParse(_abvController.text.trim());
     if (volume == null || volume <= 0 || abv == null || abv < 0 || abv > 100) {
@@ -84,7 +128,20 @@ class _QuickAddDrinkSheetState extends ConsumerState<QuickAddDrinkSheet> {
     return AlcoholCalculator.calculatePureAlcoholGrams(
       volumeMl: volume,
       abvPercent: abv,
+      quantity: _quantity,
     );
+  }
+
+  double get _previewPureAlcoholGrams {
+    if (_basket.isEmpty) {
+      return _currentFormPureAlcoholGrams;
+    }
+    final basketSum = _basket.fold<double>(
+      0.0,
+      (acc, item) => acc + item.pureAlcoholGrams,
+    );
+    return ((basketSum + _currentFormPureAlcoholGrams) * 100).roundToDouble() /
+        100;
   }
 
   double get _previewStandardDrinks {
@@ -100,16 +157,55 @@ class _QuickAddDrinkSheetState extends ConsumerState<QuickAddDrinkSheet> {
       _selectedPresetId = preset.id;
       _nameController.text = preset.drinkName;
       _selectedCategory = preset.category;
+      _selectedUnitLabel = preset.unitLabel;
       _volumeController.text = preset.volumeMl.toString();
       _abvController.text = preset.abvPercent.toStringAsFixed(1);
       _submitError = null;
     });
   }
 
-  Future<void> _save() async {
+  void _addCurrentToBasket() {
     final form = _formKey.currentState;
     if (form == null || !form.validate()) {
       return;
+    }
+    final volume = int.parse(_volumeController.text.trim());
+    final abv = double.parse(_abvController.text.trim());
+    final note = _noteController.text.trim();
+
+    HapticFeedback.selectionClick();
+    setState(() {
+      _basket.add(
+        _BasketDraftItem(
+          drinkName: _nameController.text.trim(),
+          category: _selectedCategory,
+          volumeMl: volume,
+          quantity: _quantity,
+          unitLabel: _selectedUnitLabel,
+          abvPercent: abv,
+          note: note.isEmpty ? null : note,
+        ),
+      );
+      _selectedPresetId = null;
+      _nameController.clear();
+      _volumeController.clear();
+      _abvController.clear();
+      _noteController.clear();
+      _quantity = 1;
+      _submitError = null;
+    });
+  }
+
+  Future<void> _save() async {
+    final hasCurrentInput = _nameController.text.trim().isNotEmpty ||
+        _volumeController.text.trim().isNotEmpty ||
+        _abvController.text.trim().isNotEmpty;
+
+    if (_isEditing || _basket.isEmpty || hasCurrentInput) {
+      final form = _formKey.currentState;
+      if (form == null || !form.validate()) {
+        return;
+      }
     }
 
     setState(() {
@@ -118,25 +214,60 @@ class _QuickAddDrinkSheetState extends ConsumerState<QuickAddDrinkSheet> {
     });
 
     try {
-      final volumeMl = int.parse(_volumeController.text.trim());
-      final abvPercent = double.parse(_abvController.text.trim());
-      final notifier = ref.read(drinkLogControllerProvider.notifier);
+      final controller = ref.read(drinkLogControllerProvider.notifier);
+      final existing = widget.existingLog;
 
-      if (_isEditing) {
-        await notifier.updateDrink(
-          existing: widget.existingLog!,
-          drinkName: _nameController.text,
+      if (existing != null) {
+        await controller.updateDrink(
+          existing: existing,
+          drinkName: _nameController.text.trim(),
           category: _selectedCategory,
-          volumeMl: volumeMl,
-          abvPercent: abvPercent,
+          volumeMl: int.parse(_volumeController.text.trim()),
+          quantity: _quantity,
+          unitLabel: _selectedUnitLabel,
+          abvPercent: double.parse(_abvController.text.trim()),
           note: _noteController.text,
         );
+      } else if (_basket.isNotEmpty) {
+        final itemsToSave = [
+          ..._basket,
+          if (hasCurrentInput)
+            _BasketDraftItem(
+              drinkName: _nameController.text.trim(),
+              category: _selectedCategory,
+              volumeMl: int.parse(_volumeController.text.trim()),
+              quantity: _quantity,
+              unitLabel: _selectedUnitLabel,
+              abvPercent: double.parse(_abvController.text.trim()),
+              note: _noteController.text.trim().isEmpty
+                  ? null
+                  : _noteController.text.trim(),
+            ),
+        ];
+
+        await controller.addMultipleDrinks(
+          itemsToSave
+              .map(
+                (item) => (
+                  drinkName: item.drinkName,
+                  category: item.category,
+                  volumeMl: item.volumeMl,
+                  quantity: item.quantity,
+                  unitLabel: item.unitLabel,
+                  abvPercent: item.abvPercent,
+                  note: item.note,
+                ),
+              )
+              .toList(),
+        );
       } else {
-        await notifier.addDrink(
-          drinkName: _nameController.text,
+        await controller.addDrink(
+          drinkName: _nameController.text.trim(),
           category: _selectedCategory,
-          volumeMl: volumeMl,
-          abvPercent: abvPercent,
+          volumeMl: int.parse(_volumeController.text.trim()),
+          quantity: _quantity,
+          unitLabel: _selectedUnitLabel,
+          abvPercent: double.parse(_abvController.text.trim()),
           note: _noteController.text,
         );
       }
@@ -168,10 +299,8 @@ class _QuickAddDrinkSheetState extends ConsumerState<QuickAddDrinkSheet> {
     });
 
     try {
-      await ref
-          .read(drinkLogControllerProvider.notifier)
-          .deleteDrink(existing.id);
-      HapticFeedback.lightImpact();
+      await ref.read(drinkLogControllerProvider.notifier).deleteDrink(existing.id);
+      HapticFeedback.mediumImpact();
       if (mounted) {
         Navigator.of(context).pop();
       }
@@ -190,6 +319,8 @@ class _QuickAddDrinkSheetState extends ConsumerState<QuickAddDrinkSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final totalCount = _basket.length +
+        (_nameController.text.trim().isNotEmpty && !_isEditing ? 1 : 0);
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -209,7 +340,7 @@ class _QuickAddDrinkSheetState extends ConsumerState<QuickAddDrinkSheet> {
                 children: [
                   Expanded(
                     child: Text(
-                      _isEditing ? 'Edit Drink Log' : 'Log Drink',
+                      _isEditing ? 'Edit Drink' : 'Log Drinks',
                       style: theme.textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
@@ -217,23 +348,24 @@ class _QuickAddDrinkSheetState extends ConsumerState<QuickAddDrinkSheet> {
                   ),
                   IconButton(
                     tooltip: 'Close',
-                    onPressed: _isSaving
-                        ? null
-                        : () => Navigator.of(context).pop(),
+                    onPressed:
+                        _isSaving ? null : () => Navigator.of(context).pop(),
                     icon: const Icon(Icons.close_rounded),
                   ),
                 ],
               ),
               const SizedBox(height: AppSpacing.sm),
               Container(
-                key: const Key('quick_add_alcohol_preview'),
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.md,
-                  vertical: 12,
+                  vertical: 14,
                 ),
                 decoration: BoxDecoration(
-                  color: AppColors.alcoholAmber.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
+                  color: AppColors.alcoholAmber.withValues(alpha: 0.11),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: AppColors.alcoholAmber.withValues(alpha: 0.24),
+                  ),
                 ),
                 child: Wrap(
                   alignment: WrapAlignment.spaceBetween,
@@ -241,23 +373,105 @@ class _QuickAddDrinkSheetState extends ConsumerState<QuickAddDrinkSheet> {
                   spacing: AppSpacing.sm,
                   runSpacing: AppSpacing.xs,
                   children: [
-                    Text(
-                      'Pure alcohol preview',
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _basket.isNotEmpty
+                              ? 'Basket total (${_basket.length} queued)'
+                              : 'Estimated pure alcohol',
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${_previewStandardDrinks.toStringAsFixed(2)} WHO drinks',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
                     ),
                     Text(
                       '${_previewPureAlcoholGrams.toStringAsFixed(1)} g · ${_previewStandardDrinks.toStringAsFixed(1)} WHO drinks',
-                      key: const Key('quick_add_preview_value'),
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        fontFeatures: const [FontFeature.tabularFigures()],
+                      key: const Key('pure_alcohol_preview'),
+                      style: AppTheme.metricValueStyle.copyWith(
+                        fontSize: 18,
+                        color: AppColors.alcoholAmber,
                       ),
                     ),
                   ],
                 ),
               ),
+              if (_basket.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.md),
+                Text(
+                  'Drink Basket (${_basket.length})',
+                  key: const Key('drink_basket_header'),
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                ..._basket.asMap().entries.map((entry) {
+                  final idx = entry.key;
+                  final item = entry.value;
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: AppSpacing.xs),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.surfaceContainerHighest
+                          .withValues(alpha: 0.45),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: theme.colorScheme.outlineVariant,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                item.drinkName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              Text(
+                                '${item.quantity} ${DrinkUnitLabels.label(item.unitLabel, quantity: item.quantity)} × ${item.volumeMl}ml · ${item.abvPercent.toStringAsFixed(1)}% · ${item.pureAlcoholGrams.toStringAsFixed(1)} g',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Remove item',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: _isSaving
+                              ? null
+                              : () => setState(() => _basket.removeAt(idx)),
+                          icon: const Icon(Icons.close_rounded, size: 18),
+                        ),
+                      ],
+                    ),
+                  );
+                }),
+              ],
               if (!_isEditing) ...[
                 const SizedBox(height: AppSpacing.md),
                 Text(
@@ -280,15 +494,6 @@ class _QuickAddDrinkSheetState extends ConsumerState<QuickAddDrinkSheet> {
                   }).toList(),
                 ),
               ],
-              if (_submitError != null) ...[
-                const SizedBox(height: AppSpacing.md),
-                Text(
-                  _submitError!,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.error,
-                  ),
-                ),
-              ],
               const SizedBox(height: AppSpacing.md),
               TextFormField(
                 key: const Key('drink_name_field'),
@@ -297,15 +502,12 @@ class _QuickAddDrinkSheetState extends ConsumerState<QuickAddDrinkSheet> {
                 textInputAction: TextInputAction.next,
                 decoration: const InputDecoration(
                   labelText: 'Drink Name',
-                  hintText: 'e.g. Craft Lager',
+                  hintText: 'e.g. Beer, Red Wine, Whisky',
                 ),
+                onChanged: (_) => setState(() => _selectedPresetId = null),
                 validator: (value) {
-                  final trimmed = value?.trim() ?? '';
-                  if (trimmed.isEmpty) {
+                  if (value == null || value.trim().isEmpty) {
                     return 'Please enter a drink name.';
-                  }
-                  if (trimmed.length > 100) {
-                    return 'Drink name must be 100 characters or fewer.';
                   }
                   return null;
                 },
@@ -325,9 +527,7 @@ class _QuickAddDrinkSheetState extends ConsumerState<QuickAddDrinkSheet> {
                         labelText: 'Volume (ml)',
                         hintText: '350',
                       ),
-                      onChanged: (_) => setState(() {
-                        _selectedPresetId = null;
-                      }),
+                      onChanged: (_) => setState(() => _selectedPresetId = null),
                       validator: (value) {
                         final parsed = int.tryParse(value?.trim() ?? '');
                         if (parsed == null || parsed < 1 || parsed > 5000) {
@@ -351,9 +551,7 @@ class _QuickAddDrinkSheetState extends ConsumerState<QuickAddDrinkSheet> {
                         labelText: 'ABV (%)',
                         hintText: '5.0',
                       ),
-                      onChanged: (_) => setState(() {
-                        _selectedPresetId = null;
-                      }),
+                      onChanged: (_) => setState(() => _selectedPresetId = null),
                       validator: (value) {
                         final parsed = double.tryParse(value?.trim() ?? '');
                         if (parsed == null || parsed < 0 || parsed > 100) {
@@ -366,26 +564,63 @@ class _QuickAddDrinkSheetState extends ConsumerState<QuickAddDrinkSheet> {
                 ],
               ),
               const SizedBox(height: AppSpacing.md),
-              Text(
-                'Category',
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
+              Row(
+                children: [
+                  Text(
+                    'Quantity',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const Spacer(),
+                  IconButton.outlined(
+                    key: const Key('drink_qty_decrement'),
+                    tooltip: 'Decrease quantity',
+                    onPressed: _isSaving || _quantity <= 1
+                        ? null
+                        : () {
+                            HapticFeedback.selectionClick();
+                            setState(() => _quantity--);
+                          },
+                    icon: const Icon(Icons.remove_rounded, size: 18),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: Text(
+                      '$_quantity',
+                      key: const Key('drink_qty_value'),
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                  IconButton.outlined(
+                    key: const Key('drink_qty_increment'),
+                    tooltip: 'Increase quantity',
+                    onPressed: _isSaving || _quantity >= 50
+                        ? null
+                        : () {
+                            HapticFeedback.selectionClick();
+                            setState(() => _quantity++);
+                          },
+                    icon: const Icon(Icons.add_rounded, size: 18),
+                  ),
+                ],
               ),
               const SizedBox(height: AppSpacing.sm),
               Wrap(
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.sm,
-                children: DrinkCategories.all.map((category) {
+                spacing: AppSpacing.xs,
+                runSpacing: AppSpacing.xs,
+                children: DrinkUnitLabels.all.map((unit) {
                   return ChoiceChip(
-                    key: Key('category_$category'),
-                    label: Text(DrinkCategories.label(category)),
-                    selected: _selectedCategory == category,
+                    key: Key('drink_unit_$unit'),
+                    label: Text(DrinkUnitLabels.label(unit, quantity: _quantity)),
+                    selected: _selectedUnitLabel == unit,
                     onSelected: _isSaving
                         ? null
-                        : (_) => setState(() {
-                              _selectedCategory = category;
-                            }),
+                        : (_) => setState(() => _selectedUnitLabel = unit),
                   );
                 }).toList(),
               ),
@@ -395,19 +630,30 @@ class _QuickAddDrinkSheetState extends ConsumerState<QuickAddDrinkSheet> {
                 controller: _noteController,
                 enabled: !_isSaving,
                 maxLines: 2,
-                textInputAction: TextInputAction.done,
                 decoration: const InputDecoration(
                   labelText: 'Note (optional)',
-                  hintText: 'Dinner, social, relaxing...',
+                  hintText: 'Dinner with friends...',
                 ),
-                validator: (value) {
-                  if (value != null && value.trim().length > 500) {
-                    return 'Note must be 500 characters or fewer.';
-                  }
-                  return null;
-                },
               ),
-              const SizedBox(height: AppSpacing.lg),
+              if (_submitError != null) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  _submitError!,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.error,
+                  ),
+                ),
+              ],
+              const SizedBox(height: AppSpacing.md),
+              if (!_isEditing) ...[
+                OutlinedButton.icon(
+                  key: const Key('add_to_basket_button'),
+                  onPressed: _isSaving ? null : _addCurrentToBasket,
+                  icon: const Icon(Icons.add_shopping_cart_rounded, size: 18),
+                  label: const Text('Add to Basket (+ Another Drink)'),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+              ],
               FilledButton(
                 key: const Key('save_drink_button'),
                 onPressed: _isSaving ? null : _save,
@@ -417,21 +663,27 @@ class _QuickAddDrinkSheetState extends ConsumerState<QuickAddDrinkSheet> {
                         height: 20,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : Text(_isEditing ? 'Update Drink' : 'Save Drink'),
+                    : Text(
+                        _isEditing
+                            ? 'Save Changes'
+                            : (_basket.isNotEmpty
+                                ? 'Save ${totalCount > 0 ? totalCount : _basket.length} Drinks'
+                                : 'Save Drink'),
+                      ),
               ),
               if (_isEditing) ...[
                 const SizedBox(height: AppSpacing.sm),
                 OutlinedButton.icon(
                   key: const Key('delete_drink_button'),
                   onPressed: _isSaving ? null : _delete,
-                  icon: Icon(
-                    Icons.delete_outline_rounded,
-                    color: theme.colorScheme.error,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: theme.colorScheme.error,
+                    side: BorderSide(
+                      color: theme.colorScheme.error.withValues(alpha: 0.4),
+                    ),
                   ),
-                  label: Text(
-                    'Delete Drink',
-                    style: TextStyle(color: theme.colorScheme.error),
-                  ),
+                  icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                  label: const Text('Delete Drink'),
                 ),
               ],
             ],

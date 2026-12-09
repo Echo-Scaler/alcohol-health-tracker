@@ -195,8 +195,9 @@ class _TimelineRow extends StatelessWidget {
         icon = Icons.local_bar_outlined;
         accent = AppColors.alcoholAmber;
         title = log.drinkName;
-        subtitle =
-            '$timeStr · ${log.volumeMl} ml · ${log.abvPercent.toStringAsFixed(1)}%';
+        subtitle = log.quantity > 1
+            ? '$timeStr · ${log.formattedServing} · ${log.abvPercent.toStringAsFixed(1)}%'
+            : '$timeStr · ${log.volumeMl} ml · ${log.abvPercent.toStringAsFixed(1)}%';
         trailingMetric = '${log.pureAlcoholGrams.toStringAsFixed(1)} g';
       case HistoryEntryType.sleep:
         final sleep = entry.sleepRecord!;

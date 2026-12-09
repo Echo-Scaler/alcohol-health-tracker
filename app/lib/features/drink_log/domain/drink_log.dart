@@ -26,6 +26,34 @@ abstract final class DrinkCategories {
   }
 }
 
+abstract final class DrinkUnitLabels {
+  static const List<String> all = [
+    'bottle',
+    'can',
+    'glass',
+    'cup',
+    'shot',
+    'serving',
+  ];
+
+  static String label(String unit, {int quantity = 1}) {
+    switch (unit) {
+      case 'bottle':
+        return quantity == 1 ? 'bottle' : 'bottles';
+      case 'can':
+        return quantity == 1 ? 'can' : 'cans';
+      case 'glass':
+        return quantity == 1 ? 'glass' : 'glasses';
+      case 'cup':
+        return quantity == 1 ? 'cup' : 'cups';
+      case 'shot':
+        return quantity == 1 ? 'shot' : 'shots';
+      default:
+        return quantity == 1 ? 'serving' : 'servings';
+    }
+  }
+}
+
 class DrinkPreset {
   const DrinkPreset({
     required this.id,
@@ -34,6 +62,7 @@ class DrinkPreset {
     required this.category,
     required this.volumeMl,
     required this.abvPercent,
+    this.unitLabel = 'serving',
   });
 
   final String id;
@@ -42,6 +71,7 @@ class DrinkPreset {
   final String category;
   final int volumeMl;
   final double abvPercent;
+  final String unitLabel;
 
   static const List<DrinkPreset> defaults = [
     DrinkPreset(
@@ -51,6 +81,7 @@ class DrinkPreset {
       category: 'beer',
       volumeMl: 350,
       abvPercent: 5.0,
+      unitLabel: 'can',
     ),
     DrinkPreset(
       id: 'beer_500',
@@ -59,6 +90,7 @@ class DrinkPreset {
       category: 'beer',
       volumeMl: 500,
       abvPercent: 5.0,
+      unitLabel: 'bottle',
     ),
     DrinkPreset(
       id: 'wine_150',
@@ -67,6 +99,7 @@ class DrinkPreset {
       category: 'wine',
       volumeMl: 150,
       abvPercent: 12.0,
+      unitLabel: 'glass',
     ),
     DrinkPreset(
       id: 'highball_350',
@@ -75,6 +108,7 @@ class DrinkPreset {
       category: 'cocktail',
       volumeMl: 350,
       abvPercent: 7.0,
+      unitLabel: 'glass',
     ),
     DrinkPreset(
       id: 'sake_180',
@@ -83,6 +117,7 @@ class DrinkPreset {
       category: 'sake',
       volumeMl: 180,
       abvPercent: 15.0,
+      unitLabel: 'cup',
     ),
   ];
 }
@@ -100,6 +135,8 @@ class DrinkLog {
     required this.isDeleted,
     required this.createdAt,
     required this.updatedAt,
+    this.quantity = 1,
+    this.unitLabel = 'serving',
     this.note,
   });
 
@@ -107,6 +144,8 @@ class DrinkLog {
   final String drinkName;
   final String category;
   final int volumeMl;
+  final int quantity;
+  final String unitLabel;
   final double abvPercent;
   final double pureAlcoholGrams;
   final DateTime consumedAt;
@@ -116,10 +155,15 @@ class DrinkLog {
   final DateTime createdAt;
   final DateTime updatedAt;
 
+  String get formattedServing =>
+      '$quantity ${DrinkUnitLabels.label(unitLabel, quantity: quantity)} × $volumeMl ml';
+
   DrinkLog copyWith({
     String? drinkName,
     String? category,
     int? volumeMl,
+    int? quantity,
+    String? unitLabel,
     double? abvPercent,
     double? pureAlcoholGrams,
     DateTime? consumedAt,
@@ -134,6 +178,8 @@ class DrinkLog {
       drinkName: drinkName ?? this.drinkName,
       category: category ?? this.category,
       volumeMl: volumeMl ?? this.volumeMl,
+      quantity: quantity ?? this.quantity,
+      unitLabel: unitLabel ?? this.unitLabel,
       abvPercent: abvPercent ?? this.abvPercent,
       pureAlcoholGrams: pureAlcoholGrams ?? this.pureAlcoholGrams,
       consumedAt: consumedAt ?? this.consumedAt,
@@ -151,6 +197,8 @@ class DrinkLog {
       'drink_name': drinkName,
       'category': category,
       'volume_ml': volumeMl,
+      'quantity': quantity,
+      'unit_label': unitLabel,
       'abv_percent': abvPercent,
       'pure_alcohol_g': pureAlcoholGrams,
       'consumed_at': consumedAt.toUtc().toIso8601String(),
@@ -168,6 +216,8 @@ class DrinkLog {
       drinkName: map['drink_name']! as String,
       category: (map['category'] as String?) ?? 'other',
       volumeMl: (map['volume_ml']! as num).toInt(),
+      quantity: (map['quantity'] as num?)?.toInt() ?? 1,
+      unitLabel: (map['unit_label'] as String?) ?? 'serving',
       abvPercent: (map['abv_percent']! as num).toDouble(),
       pureAlcoholGrams: (map['pure_alcohol_g']! as num).toDouble(),
       consumedAt: DateTime.parse(map['consumed_at']! as String).toUtc(),

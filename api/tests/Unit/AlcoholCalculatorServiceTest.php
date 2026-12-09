@@ -57,4 +57,16 @@ class AlcoholCalculatorServiceTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         $this->calculator->calculatePureAlcoholGrams(100, 101.0);
     }
+
+    public function test_calculates_pure_alcohol_with_quantity_multiplier(): void
+    {
+        // 350ml * 2 bottles * 5% * 0.789 = 27.615 -> 27.62g
+        $this->assertSame(27.62, $this->calculator->calculatePureAlcoholGrams(350, 5.0, 2));
+    }
+
+    public function test_rejects_quantity_below_one(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->calculator->calculatePureAlcoholGrams(350, 5.0, 0);
+    }
 }

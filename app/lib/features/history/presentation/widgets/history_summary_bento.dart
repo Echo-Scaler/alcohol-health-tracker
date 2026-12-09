@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:alcohol_health_app/core/config/health_constants.dart';
 import 'package:alcohol_health_app/core/theme/app_theme.dart';
 import 'package:alcohol_health_app/core/widgets/bento_surface.dart';
 import 'package:alcohol_health_app/features/history/domain/history_models.dart';
@@ -46,7 +47,9 @@ class HistorySummaryBento extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      '1 std = ${summary.standardDrinkUnitGrams.toStringAsFixed(0)} g',
+                      HealthConstants.activeUnitDescription(
+                        summary.standardDrinkUnitGrams,
+                      ),
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                         fontFeatures: const [FontFeature.tabularFigures()],
@@ -80,7 +83,7 @@ class HistorySummaryBento extends StatelessWidget {
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Text(
-                          '${summary.totalStandardDrinks.toStringAsFixed(2)} std drinks',
+                          '${summary.totalStandardDrinks.toStringAsFixed(2)} ${HealthConstants.standardDrinkUnitLabel(summary.standardDrinkUnitGrams)}',
                           key: const Key('history_total_std_drinks'),
                           style: theme.textTheme.labelMedium?.copyWith(
                             color: AppColors.alcoholAmber,
@@ -94,7 +97,7 @@ class HistorySummaryBento extends StatelessWidget {
                 ),
                 const SizedBox(height: AppSpacing.md),
                 SizedBox(
-                  height: 88,
+                  height: 92,
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: summary.dailyAlcoholPoints.asMap().entries.map((
@@ -102,67 +105,76 @@ class HistorySummaryBento extends StatelessWidget {
                     ) {
                       final index = entry.key;
                       final point = entry.value;
+                      final isSevenDay = summary.range == HistoryRange.sevenDays;
+                      final barWidth = isSevenDay ? 16.0 : 6.0;
+                      final isDark = theme.brightness == Brightness.dark;
+                      final trackColor = isDark
+                          ? AppColors.darkSurfaceTinted
+                          : AppColors.lightSurfaceTinted;
                       final ratio = maxGrams > 0
                           ? (point.pureAlcoholGrams / maxGrams).clamp(0.0, 1.0)
                           : 0.0;
                       final barHeight = point.pureAlcoholGrams > 0
                           ? math.max(8.0, ratio * 56.0)
-                          : 4.0;
-                      final showLabel = summary.range == HistoryRange.sevenDays ||
+                          : 0.0;
+                      final showLabel = isSevenDay ||
                           index == 0 ||
                           index == 9 ||
                           index == 19 ||
                           index == summary.dailyAlcoholPoints.length - 1;
 
                       return Expanded(
-                        child: Padding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal:
-                                summary.range == HistoryRange.sevenDays ? 3 : 1,
-                          ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              Container(
-                                height: barHeight,
-                                decoration: BoxDecoration(
-                                  color: point.pureAlcoholGrams > 0
-                                      ? (point.isToday
-                                          ? AppColors.alcoholAmber
-                                          : AppColors.alcoholAmber
-                                              .withValues(alpha: 0.65))
-                                      : theme.colorScheme.outlineVariant
-                                          .withValues(alpha: 0.45),
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            Container(
+                              width: barWidth,
+                              height: 56,
+                              decoration: BoxDecoration(
+                                color: trackColor,
+                                borderRadius: BorderRadius.circular(99),
                               ),
-                              const SizedBox(height: 6),
-                              SizedBox(
-                                height: 14,
-                                child: showLabel
-                                    ? FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: Text(
-                                          point.label,
-                                          style: theme.textTheme.labelSmall
-                                              ?.copyWith(
-                                            fontWeight: point.isToday
-                                                ? FontWeight.w700
-                                                : FontWeight.w500,
-                                            color: point.isToday
-                                                ? theme.colorScheme.onSurface
-                                                : theme.colorScheme
-                                                    .onSurfaceVariant,
-                                            fontFeatures: const [
-                                              FontFeature.tabularFigures(),
-                                            ],
-                                          ),
+                              alignment: Alignment.bottomCenter,
+                              child: point.pureAlcoholGrams > 0
+                                  ? Container(
+                                      width: barWidth,
+                                      height: barHeight,
+                                      decoration: BoxDecoration(
+                                        color: point.isToday
+                                            ? AppColors.alcoholAmber
+                                            : AppColors.alcoholAmber
+                                                .withValues(alpha: 0.68),
+                                        borderRadius: BorderRadius.circular(99),
+                                      ),
+                                    )
+                                  : null,
+                            ),
+                            const SizedBox(height: 6),
+                            SizedBox(
+                              height: 14,
+                              child: showLabel
+                                  ? FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        point.label,
+                                        style: theme.textTheme.labelSmall
+                                            ?.copyWith(
+                                          fontWeight: point.isToday
+                                              ? FontWeight.w700
+                                              : FontWeight.w500,
+                                          color: point.isToday
+                                              ? AppColors.alcoholAmber
+                                              : theme
+                                                  .colorScheme.onSurfaceVariant,
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
+                                          ],
                                         ),
-                                      )
-                                    : null,
-                              ),
-                            ],
-                          ),
+                                      ),
+                                    )
+                                  : null,
+                            ),
+                          ],
                         ),
                       );
                     }).toList(),

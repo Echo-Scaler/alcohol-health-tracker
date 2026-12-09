@@ -1,5 +1,6 @@
 import 'package:alcohol_health_app/core/database/app_database.dart';
 import 'package:alcohol_health_app/features/sleep/domain/sleep_record.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -85,7 +86,49 @@ class SqfliteSleepLocalStore implements SleepLocalStore {
   }
 }
 
+class _MemorySleepLocalStore implements SleepLocalStore {
+  final Map<String, SleepRecord> _items = {};
+
+  @override
+  Future<List<SleepRecord>> fetchActiveRecords() async {
+    return _items.values.where((r) => !r.isDeleted).toList()
+      ..sort((a, b) => b.sleepStartAt.compareTo(a.sleepStartAt));
+  }
+
+  @override
+  Future<List<SleepRecord>> fetchPendingRecords() async {
+    return _items.values.where((r) => r.syncStatus == 'pending').toList()
+      ..sort((a, b) => a.updatedAt.compareTo(b.updatedAt));
+  }
+
+  @override
+  Future<SleepRecord?> findById(String id) async => _items[id];
+
+  @override
+  Future<void> upsertRecord(SleepRecord record) async {
+    _items[record.id] = record;
+  }
+
+  @override
+  Future<void> markDeleted({
+    required String id,
+    required DateTime updatedAtUtc,
+  }) async {
+    final existing = _items[id];
+    if (existing != null) {
+      _items[id] = existing.copyWith(
+        isDeleted: true,
+        syncStatus: 'pending',
+        updatedAt: updatedAtUtc.toUtc(),
+      );
+    }
+  }
+}
+
 final sleepLocalStoreProvider = Provider<SleepLocalStore>((ref) {
+  if (kIsWeb) {
+    return _MemorySleepLocalStore();
+  }
   return SqfliteSleepLocalStore(
     database: ref.watch(appDatabaseProvider),
   );

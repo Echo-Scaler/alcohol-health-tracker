@@ -18,6 +18,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
     'drink_name',
     'category',
     'volume_ml',
+    'quantity',
+    'unit_label',
     'abv_percent',
     'pure_alcohol_g',
     'consumed_at',
@@ -37,6 +39,15 @@ class DrinkLog extends Model
         'other',
     ];
 
+    public const UNIT_LABELS = [
+        'bottle',
+        'can',
+        'glass',
+        'cup',
+        'shot',
+        'serving',
+    ];
+
     /**
      * @return array<string, string>
      */
@@ -45,6 +56,7 @@ class DrinkLog extends Model
         return [
             'user_id' => 'integer',
             'volume_ml' => 'integer',
+            'quantity' => 'integer',
             'abv_percent' => 'float',
             'pure_alcohol_g' => 'float',
             'consumed_at' => 'datetime',
